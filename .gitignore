@@ -1,0 +1,13 @@
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Dependencies & builds
+node_modules/
+dist/
+dist-ssr/
+
+# Logs & OS files
+*.log
+.DS_Store
