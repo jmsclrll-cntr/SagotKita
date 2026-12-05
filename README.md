@@ -1,0 +1,3 @@
+# SagotKita
+
+AI Document Assistant
