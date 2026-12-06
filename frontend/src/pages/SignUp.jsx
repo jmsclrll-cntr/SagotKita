@@ -27,7 +27,7 @@ export default function SignUp({ isOpen = true, onClose, onNavigate }) {
 
         <GoogleButton />
 
-        <span className="text-center text-[13px] text-[#5a5675]">
+        <span className="text-center text-[13px] text-[#5C5A52]">
           or use your email
         </span>
 
@@ -37,7 +37,7 @@ export default function SignUp({ isOpen = true, onClose, onNavigate }) {
             type="text"
             autoComplete="name"
             placeholder="Your name"
-            className="box-border min-h-[48px] rounded-[12px] border-2 border-[#17123a] px-[14px] font-sans text-[15px] font-normal text-[#17123a] placeholder:text-[#8e8aa8] focus:outline-2 focus:outline-offset-2 focus:outline-[#4b2ee6]"
+            className="box-border min-h-[48px] rounded-[12px] border-2 border-[#1B1B18] px-[14px] font-sans text-[15px] font-normal text-[#1B1B18] placeholder:text-[#9C988B] focus:outline-2 focus:outline-offset-2 focus:outline-[#1F5C4A]"
           />
         </label>
 
@@ -47,7 +47,7 @@ export default function SignUp({ isOpen = true, onClose, onNavigate }) {
             type="email"
             autoComplete="email"
             placeholder="you@example.com"
-            className="box-border min-h-[48px] rounded-[12px] border-2 border-[#17123a] px-[14px] font-sans text-[15px] font-normal text-[#17123a] placeholder:text-[#8e8aa8] focus:outline-2 focus:outline-offset-2 focus:outline-[#4b2ee6]"
+            className="box-border min-h-[48px] rounded-[12px] border-2 border-[#1B1B18] px-[14px] font-sans text-[15px] font-normal text-[#1B1B18] placeholder:text-[#9C988B] focus:outline-2 focus:outline-offset-2 focus:outline-[#1F5C4A]"
           />
         </label>
 
@@ -57,21 +57,21 @@ export default function SignUp({ isOpen = true, onClose, onNavigate }) {
             type="password"
             autoComplete="new-password"
             placeholder="At least 8 characters"
-            className="box-border min-h-[48px] rounded-[12px] border-2 border-[#17123a] px-[14px] font-sans text-[15px] font-normal text-[#17123a] placeholder:text-[#8e8aa8] focus:outline-2 focus:outline-offset-2 focus:outline-[#4b2ee6]"
+            className="box-border min-h-[48px] rounded-[12px] border-2 border-[#1B1B18] px-[14px] font-sans text-[15px] font-normal text-[#1B1B18] placeholder:text-[#9C988B] focus:outline-2 focus:outline-offset-2 focus:outline-[#1F5C4A]"
           />
         </label>
 
         <label className="flex min-h-[44px] cursor-pointer items-center gap-[10px] text-[14px]">
           <input
             type="checkbox"
-            className="h-5 w-5 cursor-pointer accent-[#4b2ee6]"
+            className="h-5 w-5 cursor-pointer accent-[#1F5C4A]"
           />
           <span>I agree to the Terms and Privacy Policy</span>
         </label>
 
         <button
           type="submit"
-          className="min-h-[52px] cursor-pointer rounded-[12px] border-2 border-[#17123a] bg-[#ffd23f] font-sans text-[15px] font-semibold text-[#17123a] shadow-[5px_5px_0_#17123a] transition-transform hover:-translate-x-0.5 hover:-translate-y-0.5"
+          className="min-h-[52px] cursor-pointer rounded-[12px] border-2 border-[#1B1B18] bg-[#F5A623] font-sans text-[15px] font-semibold text-[#1B1B18] shadow-[5px_5px_0_#1B1B18] transition-transform hover:-translate-x-0.5 hover:-translate-y-0.5"
         >
           Create account
         </button>
@@ -81,7 +81,7 @@ export default function SignUp({ isOpen = true, onClose, onNavigate }) {
           <a
             href="/signin"
             onClick={(e) => handleNavClick(e, '/signin')}
-            className="font-semibold text-[#4b2ee6] hover:text-[#2f19a8]"
+            className="font-semibold text-[#1F5C4A] hover:text-[#174739]"
           >
             Sign in
           </a>

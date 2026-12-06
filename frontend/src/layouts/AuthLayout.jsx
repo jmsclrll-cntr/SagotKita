@@ -29,17 +29,17 @@ export default function AuthLayout({
       aria-modal="true"
       aria-labelledby={titleId}
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#17123a]/55 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#1B1B18]/55 p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative my-auto flex w-full max-w-[900px] flex-wrap overflow-hidden rounded-[24px] border-2 border-[#17123a] bg-white font-sans text-[#17123a] shadow-[10px_10px_0_#17123a]"
+        className="relative my-auto flex w-full max-w-[900px] flex-wrap overflow-hidden rounded-[24px] border-2 border-[#1B1B18] bg-white font-sans text-[#1B1B18] shadow-[10px_10px_0_#1B1B18]"
       >
         <button
           type="button"
           onClick={onClose}
           aria-label="Close dialog"
-          className="absolute top-4 right-4 z-10 inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-2 border-[#17123a] bg-[#f3f0ff] text-[#17123a] transition-colors hover:bg-[#e3defa]"
+          className="absolute top-4 right-4 z-10 inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-2 border-[#1B1B18] bg-[#FBF6EA] text-[#1B1B18] transition-colors hover:bg-[#EFE6D2]"
         >
           <svg
             aria-hidden="true"
@@ -55,13 +55,13 @@ export default function AuthLayout({
           </svg>
         </button>
 
-        <aside className="box-border flex flex-[1_1_320px] flex-col justify-between gap-8 bg-[#4b2ee6] p-8 text-white sm:p-10">
+        <aside className="box-border flex flex-[1_1_320px] flex-col justify-between gap-8 bg-[#1F5C4A] p-8 text-white sm:p-10">
           <BrandLogo className="text-[24px]" />
 
           <p className="m-0 font-display text-[38px] leading-[1.08] font-extrabold sm:text-[44px]">
             {headlineTop}
             <br />
-            <span className="text-[#ffd23f]">{headlineHighlight}</span>
+            <span className="text-[#FFE08A]">{headlineHighlight}</span>
           </p>
 
           <span className="text-[15px]">{asideCaption}</span>

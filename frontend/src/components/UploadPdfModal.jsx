@@ -1,4 +1,4 @@
-export default function UploadPdfModal({ isOpen, onClose, onNavigate }) {
+export default function UploadPdfModal({ isOpen, onClose, onNavigate, user }) {
   if (!isOpen) return null
 
   const handleSignInClick = (e) => {
@@ -14,11 +14,11 @@ export default function UploadPdfModal({ isOpen, onClose, onNavigate }) {
       aria-modal="true"
       aria-labelledby="upload-pdf-title"
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#17123a]/55 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1B1B18]/55 p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[680px] rounded-[24px] border-2 border-[#17123a] bg-white p-7 text-[#17123a] shadow-[10px_10px_0_#17123a] sm:p-8"
+        className="w-full max-w-[680px] rounded-[24px] border-2 border-[#1B1B18] bg-white p-7 text-[#1B1B18] shadow-[10px_10px_0_#1B1B18] sm:p-8"
       >
         {/* Header */}
         <div className="flex items-start justify-between gap-4">
@@ -29,7 +29,7 @@ export default function UploadPdfModal({ isOpen, onClose, onNavigate }) {
             >
               Upload your PDF
             </h2>
-            <p className="m-0 mt-1 text-[14px] text-[#5a5675]">
+            <p className="m-0 mt-1 text-[14px] text-[#5C5A52]">
               Pick a file, then ask away.
             </p>
           </div>
@@ -38,7 +38,7 @@ export default function UploadPdfModal({ isOpen, onClose, onNavigate }) {
             type="button"
             onClick={onClose}
             aria-label="Close upload modal"
-            className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 border-[#17123a] bg-[#f3f0ff] text-[#17123a] transition-colors hover:bg-[#e3defa]"
+            className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 border-[#1B1B18] bg-[#FBF6EA] text-[#1B1B18] transition-colors hover:bg-[#EFE6D2]"
           >
             <svg
               aria-hidden="true"
@@ -56,14 +56,14 @@ export default function UploadPdfModal({ isOpen, onClose, onNavigate }) {
         </div>
 
         {/* Dropzone */}
-        <div className="mt-6 flex flex-col items-center justify-center gap-4 rounded-[18px] border-2 border-dashed border-[#4b2ee6] bg-[#f3f0ff] px-6 py-10 text-center">
+        <div className="mt-6 flex flex-col items-center justify-center gap-4 rounded-[18px] border-2 border-dashed border-[#1F5C4A] bg-[#FBF6EA] px-6 py-10 text-center">
           <svg
             aria-hidden="true"
             width="42"
             height="42"
             viewBox="0 0 40 40"
             fill="none"
-            className="text-[#4b2ee6]"
+            className="text-[#1F5C4A]"
           >
             <path
               d="M11 5h12l8 8v20a2 2 0 0 1-2 2H11a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"
@@ -86,13 +86,13 @@ export default function UploadPdfModal({ isOpen, onClose, onNavigate }) {
             />
           </svg>
 
-          <p className="m-0 text-[16px] font-semibold text-[#17123a]">
+          <p className="m-0 text-[16px] font-semibold text-[#1B1B18]">
             Drag &amp; drop your PDF here
           </p>
 
           <button
             type="button"
-            className="min-h-[44px] cursor-pointer rounded-[12px] border-2 border-[#17123a] bg-[#ffd23f] px-6 text-[15px] font-semibold text-[#17123a] shadow-[4px_4px_0_#17123a] transition-transform hover:-translate-x-0.5 hover:-translate-y-0.5"
+            className="min-h-[44px] cursor-pointer rounded-[12px] border-2 border-[#1B1B18] bg-[#F5A623] px-6 text-[15px] font-semibold text-[#1B1B18] shadow-[4px_4px_0_#1B1B18] transition-transform hover:-translate-x-0.5 hover:-translate-y-0.5"
           >
             Browse files
           </button>
@@ -100,9 +100,9 @@ export default function UploadPdfModal({ isOpen, onClose, onNavigate }) {
 
         {/* Divider */}
         <div className="mt-6 flex items-center gap-4">
-          <div className="h-px flex-1 bg-[#e3defa]" />
-          <span className="text-[13px] text-[#5a5675]">or upload from</span>
-          <div className="h-px flex-1 bg-[#e3defa]" />
+          <div className="h-px flex-1 bg-[#EFE6D2]" />
+          <span className="text-[13px] text-[#5C5A52]">or upload from</span>
+          <div className="h-px flex-1 bg-[#EFE6D2]" />
         </div>
 
         {/* Alternative sources */}
@@ -111,7 +111,7 @@ export default function UploadPdfModal({ isOpen, onClose, onNavigate }) {
             <button
               key={label}
               type="button"
-              className="min-h-[46px] cursor-pointer rounded-[12px] border-2 border-[#17123a] bg-[#f3f0ff] px-4 text-[14px] font-semibold text-[#17123a] transition-colors hover:bg-[#e3defa]"
+              className="min-h-[46px] cursor-pointer rounded-[12px] border-2 border-[#1B1B18] bg-[#FBF6EA] px-4 text-[14px] font-semibold text-[#1B1B18] transition-colors hover:bg-[#EFE6D2]"
             >
               {label}
             </button>
@@ -119,16 +119,22 @@ export default function UploadPdfModal({ isOpen, onClose, onNavigate }) {
         </div>
 
         {/* Footer note */}
-        <p className="m-0 mt-5 text-[13px] text-[#5a5675]">
+        <p className="m-0 mt-5 text-[13px] text-[#5C5A52]">
           PDF only, up to [SIZE LIMIT].{' '}
-          <a
-            href="/signin"
-            onClick={handleSignInClick}
-            className="font-medium text-[#4b2ee6] underline underline-offset-2 hover:text-[#2f19a8]"
-          >
-            Sign in
-          </a>{' '}
-          to save your PDFs and chat history.
+          {user ? (
+            <>Signed in as {user.email}.</>
+          ) : (
+            <>
+              <a
+                href="/signin"
+                onClick={handleSignInClick}
+                className="font-medium text-[#1F5C4A] underline underline-offset-2 hover:text-[#174739]"
+              >
+                Sign in
+              </a>{' '}
+              to save your PDFs and chat history.
+            </>
+          )}
         </p>
       </div>
     </div>

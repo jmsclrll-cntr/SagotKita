@@ -3,7 +3,7 @@ export default function GoogleButton({ onClick }) {
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-2.5 rounded-[12px] border-2 border-[#17123a] bg-white font-sans text-[15px] font-semibold text-[#17123a] transition-colors hover:bg-[#f3f0ff]"
+      className="inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-2.5 rounded-[12px] border-2 border-[#1B1B18] bg-white font-sans text-[15px] font-semibold text-[#1B1B18] transition-colors hover:bg-[#FBF6EA]"
     >
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
         <path
