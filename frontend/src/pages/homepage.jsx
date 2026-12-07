@@ -1026,7 +1026,7 @@ function HeroLiveDemo() {
     )
 }
 
-export default function Homepage({ onNavigate, user }) {
+export default function Homepage({ onNavigate, user, onUploadFile }) {
     const [isUploadOpen, setIsUploadOpen] = useState(false)
 
     const handleNavClick = (e, path) => {
@@ -1254,6 +1254,7 @@ export default function Homepage({ onNavigate, user }) {
                 onClose={() => setIsUploadOpen(false)}
                 onNavigate={onNavigate}
                 user={user}
+                onUploadFile={onUploadFile}
             />
         </div>
     )

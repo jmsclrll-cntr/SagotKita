@@ -24,11 +24,10 @@ export default function Navbar({ onNavigate, user }) {
 
   return (
     <header
-      className={`sticky top-0 z-50 w-full border-b-2 bg-[#FBF6EA] text-[#1B1B18] transition-colors ${
-        isScrolled
+      className={`sticky top-0 z-50 w-full border-b-2 bg-[#FBF6EA] text-[#1B1B18] transition-colors ${isScrolled
           ? 'border-[#1B1B18] shadow-[0_4px_0_rgba(27,27,24,0.12)]'
           : 'border-transparent'
-      }`}
+        }`}
     >
       <div className="mx-auto box-border flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-3 p-6">
         <a

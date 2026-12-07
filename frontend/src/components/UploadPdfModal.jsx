@@ -1,5 +1,20 @@
-export default function UploadPdfModal({ isOpen, onClose, onNavigate, user }) {
+import { useRef } from 'react'
+
+export default function UploadPdfModal({
+  isOpen,
+  onClose,
+  onNavigate,
+  user,
+  onUploadFile,
+}) {
+  const fileInputRef = useRef(null)
   if (!isOpen) return null
+
+  const handleFile = (file) => {
+    if (!file) return
+    onClose?.()
+    onUploadFile?.(file)
+  }
 
   const handleSignInClick = (e) => {
     if (!onNavigate || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
@@ -56,7 +71,21 @@ export default function UploadPdfModal({ isOpen, onClose, onNavigate, user }) {
         </div>
 
         {/* Dropzone */}
-        <div className="mt-6 flex flex-col items-center justify-center gap-4 rounded-[18px] border-2 border-dashed border-[#1F5C4A] bg-[#FBF6EA] px-6 py-10 text-center">
+        <div
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault()
+            handleFile(e.dataTransfer.files?.[0])
+          }}
+          className="mt-6 flex flex-col items-center justify-center gap-4 rounded-[18px] border-2 border-dashed border-[#1F5C4A] bg-[#FBF6EA] px-6 py-10 text-center"
+        >
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/pdf,image/*"
+            className="hidden"
+            onChange={(e) => handleFile(e.target.files?.[0])}
+          />
           <svg
             aria-hidden="true"
             width="42"
@@ -92,6 +121,7 @@ export default function UploadPdfModal({ isOpen, onClose, onNavigate, user }) {
 
           <button
             type="button"
+            onClick={() => fileInputRef.current?.click()}
             className="min-h-[44px] cursor-pointer rounded-[12px] border-2 border-[#1B1B18] bg-[#F5A623] px-6 text-[15px] font-semibold text-[#1B1B18] shadow-[4px_4px_0_#1B1B18] transition-transform hover:-translate-x-0.5 hover:-translate-y-0.5"
           >
             Browse files

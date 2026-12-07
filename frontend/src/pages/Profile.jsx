@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import AvatarIcon from '../components/AvatarIcon.jsx'
 import BrandLogo from '../components/BrandLogo.jsx'
-import UploadPdfModal from '../components/UploadPdfModal.jsx'
 
 const INITIAL_CHATS = [
   {
@@ -63,7 +62,6 @@ export default function Profile({
   const [updatesOn, setUpdatesOn] = useState(false)
   const [historyOn, setHistoryOn] = useState(true)
   const [googleConnected, setGoogleConnected] = useState(false)
-  const [isUploadOpen, setIsUploadOpen] = useState(false)
 
   const [fullName, setFullName] = useState(user?.name || '')
   const [emailInput, setEmailInput] = useState(user?.email || '')
@@ -292,14 +290,6 @@ export default function Profile({
               </span>
             </div>
           </div>
-
-          <button
-            type="button"
-            onClick={() => setIsUploadOpen(true)}
-            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[12px] border border-[#1B1B18] bg-[#F5A623] px-4 font-sans text-[14px] font-semibold text-[#1B1B18] transition-transform hover:-translate-y-0.5"
-          >
-            + New PDF chat
-          </button>
         </div>
 
         {/* Tabs */}
@@ -320,11 +310,10 @@ export default function Profile({
                   setTab(idx)
                   setToast('')
                 }}
-                className={`min-h-[48px] cursor-pointer border-0 border-b-4 bg-transparent px-[18px] font-sans text-[15px] font-semibold transition-colors ${
-                  isSelected
+                className={`min-h-[48px] cursor-pointer border-0 border-b-4 bg-transparent px-[18px] font-sans text-[15px] font-semibold transition-colors ${isSelected
                     ? 'border-b-[#1F5C4A] text-[#1F5C4A]'
                     : 'border-b-transparent text-[#1B1B18] hover:text-[#1F5C4A]'
-                }`}
+                  }`}
               >
                 {label}
               </button>
@@ -356,11 +345,10 @@ export default function Profile({
                     type="button"
                     aria-pressed={isSelected}
                     onClick={() => setPickedChatId(chat.id)}
-                    className={`flex w-full cursor-pointer flex-col gap-1 rounded-[12px] px-4 py-3.5 text-left font-sans text-[#1B1B18] transition-colors ${
-                      isSelected
+                    className={`flex w-full cursor-pointer flex-col gap-1 rounded-[12px] px-4 py-3.5 text-left font-sans text-[#1B1B18] transition-colors ${isSelected
                         ? 'border-2 border-[#1F5C4A] bg-[#FBF6EA]'
                         : 'border border-[#e3d9bf] bg-white hover:bg-[#FBF6EA]/60'
-                    }`}
+                      }`}
                   >
                     <strong>{chat.title}</strong>
                     <span className="text-[14px] text-[#5C5A52]">
@@ -450,22 +438,7 @@ export default function Profile({
                 <h2 className="m-0 font-display text-[24px] font-bold">
                   My PDFs
                 </h2>
-                <button
-                  type="button"
-                  onClick={() => setIsUploadOpen(true)}
-                  className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[12px] border border-[#1B1B18] bg-[#F5A623] px-4 font-sans text-[14px] font-semibold text-[#1B1B18]"
-                >
-                  Upload PDF
-                </button>
               </div>
-
-              <button
-                type="button"
-                onClick={() => setIsUploadOpen(true)}
-                className="cursor-pointer rounded-[14px] border-2 border-dashed border-[#8a8371] bg-transparent p-7 text-center font-sans text-[15px] font-semibold text-[#1F5C4A] hover:bg-[#FBF6EA]"
-              >
-                Drop a PDF here or click to upload
-              </button>
 
               {files.map((f) => {
                 const isSelected = activeFile?.id === f.id
@@ -475,11 +448,10 @@ export default function Profile({
                     type="button"
                     aria-pressed={isSelected}
                     onClick={() => setPickedFileId(f.id)}
-                    className={`flex w-full cursor-pointer flex-col gap-1 rounded-[12px] px-4 py-3.5 text-left font-sans text-[#1B1B18] ${
-                      isSelected
+                    className={`flex w-full cursor-pointer flex-col gap-1 rounded-[12px] px-4 py-3.5 text-left font-sans text-[#1B1B18] ${isSelected
                         ? 'border-2 border-[#1F5C4A] bg-[#FBF6EA]'
                         : 'border border-[#e3d9bf] bg-white hover:bg-[#FBF6EA]/60'
-                    }`}
+                      }`}
                   >
                     <strong>{f.name}</strong>
                     <span className="text-[14px] text-[#5C5A52]">{f.meta}</span>
@@ -650,11 +622,10 @@ export default function Profile({
                         setLanguage(opt)
                         setToast('Preference saved.')
                       }}
-                      className={`min-h-[44px] cursor-pointer rounded-full border px-[18px] font-sans text-[14px] ${
-                        isActive
+                      className={`min-h-[44px] cursor-pointer rounded-full border px-[18px] font-sans text-[14px] ${isActive
                           ? 'border-[#1F5C4A] bg-[#1F5C4A] text-white'
                           : 'border-[#1B1B18] bg-white text-[#1B1B18]'
-                      }`}
+                        }`}
                     >
                       {opt}
                     </button>
@@ -675,11 +646,10 @@ export default function Profile({
                         setLength(opt)
                         setToast('Preference saved.')
                       }}
-                      className={`min-h-[44px] cursor-pointer rounded-full border px-[18px] font-sans text-[14px] ${
-                        isActive
+                      className={`min-h-[44px] cursor-pointer rounded-full border px-[18px] font-sans text-[14px] ${isActive
                           ? 'border-[#1F5C4A] bg-[#1F5C4A] text-white'
                           : 'border-[#1B1B18] bg-white text-[#1B1B18]'
-                      }`}
+                        }`}
                     >
                       {opt}
                     </button>
@@ -694,9 +664,8 @@ export default function Profile({
                   aria-label="Email me updates"
                   aria-pressed={updatesOn}
                   onClick={() => setUpdatesOn((prev) => !prev)}
-                  className={`min-h-[44px] min-w-[72px] cursor-pointer rounded-full border border-[#1B1B18] font-sans font-semibold text-[#1B1B18] ${
-                    updatesOn ? 'bg-[#F5A623]' : 'bg-white'
-                  }`}
+                  className={`min-h-[44px] min-w-[72px] cursor-pointer rounded-full border border-[#1B1B18] font-sans font-semibold text-[#1B1B18] ${updatesOn ? 'bg-[#F5A623]' : 'bg-white'
+                    }`}
                 >
                   {updatesOn ? 'On' : 'Off'}
                 </button>
@@ -776,9 +745,8 @@ export default function Profile({
                     aria-label="Save my chat history"
                     aria-pressed={historyOn}
                     onClick={() => setHistoryOn((prev) => !prev)}
-                    className={`min-h-[44px] min-w-[72px] cursor-pointer rounded-full border border-[#1B1B18] font-sans font-semibold text-[#1B1B18] ${
-                      historyOn ? 'bg-[#F5A623]' : 'bg-white'
-                    }`}
+                    className={`min-h-[44px] min-w-[72px] cursor-pointer rounded-full border border-[#1B1B18] font-sans font-semibold text-[#1B1B18] ${historyOn ? 'bg-[#F5A623]' : 'bg-white'
+                      }`}
                   >
                     {historyOn ? 'On' : 'Off'}
                   </button>
@@ -940,11 +908,10 @@ export default function Profile({
               <button
                 type="button"
                 onClick={activeDialog.run}
-                className={`min-h-[44px] cursor-pointer rounded-[12px] border px-4 font-sans text-[14px] font-semibold ${
-                  activeDialog.danger
+                className={`min-h-[44px] cursor-pointer rounded-[12px] border px-4 font-sans text-[14px] font-semibold ${activeDialog.danger
                     ? 'border-[#b3261e] bg-white text-[#b3261e]'
                     : 'border-[#1B1B18] bg-[#F5A623] text-[#1B1B18]'
-                }`}
+                  }`}
               >
                 {activeDialog.confirmLabel}
               </button>
@@ -953,12 +920,6 @@ export default function Profile({
         </div>
       )}
 
-      <UploadPdfModal
-        isOpen={isUploadOpen}
-        onClose={() => setIsUploadOpen(false)}
-        onNavigate={onNavigate}
-        user={user}
-      />
     </div>
   )
 }

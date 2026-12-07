@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import { uploadDocument } from './lib/api.js'
 import Avatars from './pages/Avatars.jsx'
+import ChatViewer from './pages/ChatViewer.jsx'
 import Homepage from './pages/homepage.jsx'
 import Profile from './pages/Profile.jsx'
 import SignIn from './pages/SignIn.jsx'
@@ -18,6 +20,7 @@ const PAGE_TITLES = {
   '/signup': 'SagotKita Sign Up',
   '/profile': 'SagotKita Profile',
   '/avatars': 'SagotKita Default Avatars',
+  '/chat': 'SagotKita Chat',
 }
 
 const loadStoredUser = () => {
@@ -32,6 +35,7 @@ const loadStoredUser = () => {
 function App() {
   const [path, setPath] = useState(() => normalizePath(window.location.pathname))
   const [user, setUser] = useState(loadStoredUser)
+  const [activeDoc, setActiveDoc] = useState(null)
 
   useEffect(() => {
     const handlePopState = () => {
@@ -99,14 +103,53 @@ function App() {
 
   const closeAuthModal = () => navigate('/')
 
+  const handleUploadFile = async (file) => {
+    if (!file) return
+    const previewUrl = URL.createObjectURL(file)
+    setActiveDoc({
+      status: 'reading',
+      fileName: file.name,
+      mimeType: file.type || 'application/pdf',
+      previewUrl,
+    })
+    navigate('/chat', { scrollTop: true })
+
+    try {
+      const result = await uploadDocument(file)
+      setActiveDoc({
+        status: 'ready',
+        fileUri: result.fileUri,
+        mimeType: result.mimeType,
+        fileName: result.fileName,
+        previewUrl,
+      })
+    } catch (err) {
+      setActiveDoc({
+        status: 'error',
+        fileName: file.name,
+        mimeType: file.type || 'application/pdf',
+        previewUrl,
+        error: err instanceof Error ? err.message : 'Failed to process file.',
+      })
+    }
+  }
+
   const isProtectedRoute = path === '/profile' || path === '/avatars'
+  const showChat = path === '/chat'
   const showAvatars = path === '/avatars' && Boolean(user)
   const showProfile = path === '/profile' && Boolean(user)
   const showSignIn = path === '/signin' || (isProtectedRoute && !user)
 
   return (
     <>
-      {showAvatars ? (
+      {showChat ? (
+        <ChatViewer
+          activeDoc={activeDoc}
+          user={user}
+          onNavigate={(to) => navigate(to, { scrollTop: true })}
+          onUploadAnother={() => navigate('/', { scrollTop: true })}
+        />
+      ) : showAvatars ? (
         <Avatars
           user={user}
           onSelectAvatar={(avatarId) => handleUpdateUser({ avatar: avatarId })}
@@ -123,6 +166,7 @@ function App() {
         <Homepage
           user={user}
           onNavigate={(to) => navigate(to, { scrollTop: to === '/' })}
+          onUploadFile={handleUploadFile}
         />
       )}
 
