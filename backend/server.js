@@ -30,6 +30,7 @@ const upload = multer({
 })
 
 const docTextCache = new Map()
+let geminiCooldownUntil = 0
 
 function cacheDocText(uri, text) {
   if (!uri || !text) return
@@ -37,7 +38,12 @@ function cacheDocText(uri, text) {
     const oldestKey = docTextCache.keys().next().value
     docTextCache.delete(oldestKey)
   }
-  docTextCache.set(uri, text)
+  const rawPages = text.split(/\n\n(?=\[Page \d+\])/)
+  const pages = rawPages.map((p) => ({
+    text: p,
+    lower: p.toLowerCase(),
+  }))
+  docTextCache.set(uri, { fullText: text, pages })
 }
 
 async function extractPdfText(filePath) {
@@ -134,11 +140,18 @@ app.post('/api/upload', upload.single('file'), async (req, res) => {
       cacheDocText(fileUri, extractedText)
     }
 
+    const brief = await generateQuickOverview(
+      extractedText,
+      req.file.originalname,
+    )
+
     return res.json({
       fileUri,
       mimeType,
       fileName: req.file.originalname,
       sizeBytes: req.file.size,
+      overview: brief.overview,
+      suggestedQuestions: brief.suggestedQuestions,
     })
   } catch (err) {
     return res.status(500).json({
@@ -179,10 +192,10 @@ function formatFriendlyError(err) {
   return msg
 }
 
-async function generateWithRetry(ai, contents, config) {
+async function generateWithRetry(ai, contents, config, maxAttempts = 2) {
   let lastError
   for (const model of MODEL_CANDIDATES) {
-    for (let attempt = 0; attempt < 2; attempt += 1) {
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
       try {
         return await ai.models.generateContent({
           model,
@@ -199,11 +212,202 @@ async function generateWithRetry(ai, contents, config) {
           }
           throw err
         }
-        await new Promise((r) => setTimeout(r, 500 * (attempt + 1)))
+        if (attempt + 1 < maxAttempts) {
+          await new Promise((r) => setTimeout(r, 500 * (attempt + 1)))
+        }
       }
     }
   }
   throw lastError
+}
+
+const GROQ_MODEL_CANDIDATES = [
+  'openai/gpt-oss-120b',
+  'qwen/qwen3.8-27b',
+  'openai/gpt-oss-20b',
+]
+
+function extractTruncatedField(text, fieldName) {
+  const regex = new RegExp(`"${fieldName}"\\s*:\\s*"((?:\\\\.|[^"\\\\])*)`)
+  const match = text.match(regex)
+  if (!match) return ''
+  try {
+    return JSON.parse(`"${match[1]}"`)
+  } catch {
+    return match[1].replace(/\\n/g, '\n').replace(/\\"/g, '"')
+  }
+}
+
+function extractJsonResponse(rawText) {
+  const cleaned = String(rawText || '')
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')
+    .replace(/```json\s*/gi, '')
+    .replace(/```/g, '')
+    .trim()
+
+  try {
+    return JSON.parse(cleaned)
+  } catch {
+    const start = cleaned.indexOf('{')
+    const end = cleaned.lastIndexOf('}')
+    if (start !== -1 && end > start) {
+      try {
+        return JSON.parse(cleaned.slice(start, end + 1))
+      } catch {
+        // Fall through to truncated JSON extraction
+      }
+    }
+
+    const answer = extractTruncatedField(cleaned, 'answer')
+    if (answer) {
+      return {
+        answer,
+        page: extractTruncatedField(cleaned, 'page'),
+        quote: extractTruncatedField(cleaned, 'quote'),
+      }
+    }
+
+    return { answer: cleaned || 'No answer returned.', page: '', quote: '' }
+  }
+}
+
+function selectRelevantPages(cachedDoc, question, maxChars = 11000) {
+  const fullText = typeof cachedDoc === 'string' ? cachedDoc : cachedDoc.fullText
+  if (!fullText || fullText.length <= maxChars) {
+    return fullText
+  }
+
+  const pages =
+    typeof cachedDoc === 'string'
+      ? fullText.split(/\n\n(?=\[Page \d+\])/).map((p) => ({
+          text: p,
+          lower: p.toLowerCase(),
+        }))
+      : cachedDoc.pages
+
+  if (pages.length <= 1) {
+    return fullText.slice(0, maxChars)
+  }
+
+  const qLower = question.toLowerCase()
+  const isBroadQuery =
+    /\b(summarize|summary|overview|key points|reviewer|about|topics)\b/.test(
+      qLower,
+    )
+
+  const keywords = qLower
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 3)
+
+  const scored = pages.map((page, idx) => {
+    let score = idx === 0 ? 1 : 0
+    if (!isBroadQuery) {
+      for (const kw of keywords) {
+        if (page.lower.includes(kw)) score += 3
+      }
+    } else {
+      // Sample evenly across the document for summaries/key points
+      score += idx % Math.max(1, Math.floor(pages.length / 5)) === 0 ? 2 : 0
+    }
+    return { idx, text: page.text, score }
+  })
+
+  scored.sort((a, b) => b.score - a.score || a.idx - b.idx)
+
+  const picked = []
+  let totalChars = 0
+  for (const item of scored) {
+    if (totalChars + item.text.length > maxChars && picked.length > 0) {
+      continue
+    }
+    picked.push(item)
+    totalChars += item.text.length
+    if (totalChars >= maxChars) break
+  }
+
+  picked.sort((a, b) => a.idx - b.idx)
+  return picked.map((p) => p.text).join('\n\n')
+}
+
+function buildLocalOverview(extractedText, fileName) {
+  const clean = String(extractedText || '')
+    .replace(/\[Page \d+\]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+  const overview = clean
+    ? `${clean.slice(0, 180).trim()}${clean.length > 180 ? '…' : ''}`
+    : `Ready to answer questions about ${fileName}.`
+
+  return {
+    overview,
+    suggestedQuestions: [
+      'What is this file all about?',
+      'What are the key points?',
+      'Explain this in simple terms',
+    ],
+  }
+}
+
+async function generateQuickOverview(extractedText, fileName) {
+  const fallback = buildLocalOverview(extractedText, fileName)
+  if (!extractedText) return fallback
+
+  const snippet = extractedText.slice(0, 2500)
+  const groqKey = process.env.GROQ_API_KEY?.trim()
+  if (!groqKey) return fallback
+
+  try {
+    const response = await fetch(
+      'https://api.groq.com/openai/v1/chat/completions',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${groqKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: 'openai/gpt-oss-20b',
+          messages: [
+            {
+              role: 'system',
+              content:
+                'Return ONLY valid JSON with keys "overview" (1-2 short sentences describing what this document is about) and "suggestedQuestions" (array of 3 short, specific questions a reader can ask about this document, max 10 words each).',
+            },
+            {
+              role: 'user',
+              content: `File: ${fileName}\nExcerpt:\n${snippet}`,
+            },
+          ],
+          temperature: 0.2,
+          max_tokens: 260,
+        }),
+      },
+    )
+
+    if (!response.ok) return fallback
+    const data = await response.json().catch(() => ({}))
+    const parsed = extractJsonResponse(
+      data.choices?.[0]?.message?.content || '{}',
+    )
+    const questions = Array.isArray(parsed.suggestedQuestions)
+      ? parsed.suggestedQuestions
+          .filter((q) => typeof q === 'string' && q.trim())
+          .slice(0, 3)
+      : []
+
+    return {
+      overview:
+        typeof parsed.overview === 'string' && parsed.overview.trim()
+          ? parsed.overview.trim()
+          : fallback.overview,
+      suggestedQuestions:
+        questions.length > 0 ? questions : fallback.suggestedQuestions,
+    }
+  } catch {
+    return fallback
+  }
 }
 
 async function askWithGroq({
@@ -217,17 +421,17 @@ async function askWithGroq({
     throw new Error('GROQ_API_KEY is not configured.')
   }
 
-  const trimmedDoc = documentText.slice(0, 60000)
+  const trimmedDoc = selectRelevantPages(documentText, question, 11000)
   const messages = [
     {
       role: 'system',
-      content: `${systemInstruction} Return ONLY a valid JSON object with keys "answer", "page", and "quote".`,
+      content: `${systemInstruction} Keep "quote" to 1-2 short sentences (never copy an entire list or table of contents into "quote"). Also include "followUps": an array of 2 short follow-up questions (max 10 words each) based on the document. Respond with ONLY a valid JSON object (no markdown, no code fences) with exact keys "answer", "page", "quote", and "followUps".`,
     },
     {
       role: 'user',
       content: `Document content:\n${trimmedDoc}`,
     },
-    ...history.slice(-4).map((item) => ({
+    ...history.slice(-2).map((item) => ({
       role: item.role === 'user' ? 'user' : 'assistant',
       content: item.text,
     })),
@@ -237,31 +441,35 @@ async function askWithGroq({
     },
   ]
 
-  const response = await fetch(
-    'https://api.groq.com/openai/v1/chat/completions',
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${groqKey}`,
-        'Content-Type': 'application/json',
+  let lastError = 'Groq request failed.'
+  for (const model of GROQ_MODEL_CANDIDATES) {
+    const response = await fetch(
+      'https://api.groq.com/openai/v1/chat/completions',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${groqKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model,
+          messages,
+          temperature: 0.2,
+          max_tokens: 1400,
+        }),
       },
-      body: JSON.stringify({
-        model: 'llama-3.3-70b-versatile',
-        messages,
-        temperature: 0.2,
-        max_tokens: 700,
-        response_format: { type: 'json_object' },
-      }),
-    },
-  )
+    )
 
-  const data = await response.json().catch(() => ({}))
-  if (!response.ok) {
-    throw new Error(data.error?.message || 'Groq request failed.')
+    const data = await response.json().catch(() => ({}))
+    if (response.ok) {
+      const rawText = data.choices?.[0]?.message?.content || '{}'
+      return extractJsonResponse(rawText)
+    }
+
+    lastError = data.error?.message || `Groq request failed (${response.status}).`
   }
 
-  const rawText = data.choices?.[0]?.message?.content || '{}'
-  return JSON.parse(rawText)
+  throw new Error(lastError)
 }
 
 app.post('/api/ask', async (req, res) => {
@@ -292,10 +500,12 @@ app.post('/api/ask', async (req, res) => {
       'Include a short verbatim quote or key phrase from the file that supports your answer.',
     ].join(' ')
 
-    const cachedText = docTextCache.get(fileUri)
+    const cachedDoc = docTextCache.get(fileUri)
     const isLocalOnly = fileUri.startsWith('local-pdf-')
+    const hasGroqFallback = Boolean(cachedDoc && process.env.GROQ_API_KEY?.trim())
+    const geminiCoolingDown = hasGroqFallback && Date.now() < geminiCooldownUntil
 
-    if (!isLocalOnly && process.env.GEMINI_API_KEY?.trim()) {
+    if (!isLocalOnly && !geminiCoolingDown && process.env.GEMINI_API_KEY?.trim()) {
       try {
         const ai = getAiClient()
         const contents = [
@@ -316,32 +526,43 @@ app.post('/api/ask', async (req, res) => {
           },
         ]
 
-        const response = await generateWithRetry(ai, contents, {
-          systemInstruction,
-          temperature: 0.2,
-          maxOutputTokens: 700,
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              answer: {
-                type: Type.STRING,
-                description: 'Accurate answer grounded strictly in the file.',
+        const response = await generateWithRetry(
+          ai,
+          contents,
+          {
+            systemInstruction,
+            temperature: 0.2,
+            maxOutputTokens: 700,
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                answer: {
+                  type: Type.STRING,
+                  description: 'Accurate answer grounded strictly in the file.',
+                },
+                page: {
+                  type: Type.STRING,
+                  description:
+                    'Exact page citation like "Page 12", or "Image" if not a multi-page PDF, or "Not found".',
+                },
+                quote: {
+                  type: Type.STRING,
+                  description:
+                    'Complete verbatim sentence(s) from the document supporting the answer (do not abbreviate with "..."), or empty string if not found.',
+                },
+                followUps: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                  description:
+                    '2 short follow-up questions (max 10 words each) the user might ask next about this document.',
+                },
               },
-              page: {
-                type: Type.STRING,
-                description:
-                  'Exact page citation like "Page 12", or "Image" if not a multi-page PDF, or "Not found".',
-              },
-              quote: {
-                type: Type.STRING,
-                description:
-                  'Complete verbatim sentence(s) from the document supporting the answer (do not abbreviate with "..."), or empty string if not found.',
-              },
+              required: ['answer', 'page', 'quote', 'followUps'],
             },
-            required: ['answer', 'page', 'quote'],
           },
-        })
+          hasGroqFallback ? 1 : 2,
+        )
 
         const rawText = response.text || '{}'
         let parsed
@@ -355,18 +576,24 @@ app.post('/api/ask', async (req, res) => {
           answer: parsed.answer || 'No answer returned.',
           page: parsed.page || '',
           quote: parsed.quote || '',
+          followUps: Array.isArray(parsed.followUps)
+            ? parsed.followUps.slice(0, 3)
+            : [],
           provider: 'gemini',
         })
       } catch (geminiErr) {
-        if (!cachedText || !process.env.GROQ_API_KEY?.trim()) {
+        if (!hasGroqFallback) {
           throw geminiErr
+        }
+        if (isTransientError(geminiErr)) {
+          geminiCooldownUntil = Date.now() + 60_000
         }
       }
     }
 
-    if (cachedText && process.env.GROQ_API_KEY?.trim()) {
+    if (hasGroqFallback) {
       const parsed = await askWithGroq({
-        documentText: cachedText,
+        documentText: cachedDoc,
         question,
         history,
         systemInstruction,
@@ -376,6 +603,9 @@ app.post('/api/ask', async (req, res) => {
         answer: parsed.answer || 'No answer returned.',
         page: parsed.page || '',
         quote: parsed.quote || '',
+        followUps: Array.isArray(parsed.followUps)
+          ? parsed.followUps.slice(0, 3)
+          : [],
         provider: 'groq',
       })
     }
@@ -388,6 +618,12 @@ app.post('/api/ask', async (req, res) => {
       error: formatFriendlyError(err),
     })
   }
+})
+
+app.use((err, _req, res, _next) => {
+  res.status(400).json({
+    error: err instanceof Error ? err.message : 'Request failed.',
+  })
 })
 
 app.listen(port, () => {

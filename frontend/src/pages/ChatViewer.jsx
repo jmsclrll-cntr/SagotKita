@@ -72,6 +72,7 @@ export default function ChatViewer({
           text: result.answer,
           page: result.page,
           quote: result.quote,
+          followUps: Array.isArray(result.followUps) ? result.followUps : [],
         },
       ])
 
@@ -239,9 +240,10 @@ export default function ChatViewer({
               </h1>
 
               <p className="text-sm text-[#57544a] m-0 max-w-lg">
-                I read your file. Ask anything and I will answer from this{' '}
-                {isPdf ? 'PDF' : 'image'}, with the{' '}
-                {isPdf ? 'page number' : 'supporting detail'} so you can check.
+                {activeDoc.overview ||
+                  `I read your file. Ask anything and I will answer from this ${
+                    isPdf ? 'PDF' : 'image'
+                  }, with the ${isPdf ? 'page number' : 'supporting detail'} so you can check.`}
               </p>
 
               <div className="flex flex-wrap gap-2">
@@ -256,6 +258,26 @@ export default function ChatViewer({
                   </button>
                 ))}
               </div>
+
+              {activeDoc.suggestedQuestions?.length > 0 && (
+                <div className="flex flex-col gap-1.5 w-full">
+                  <span className="text-[11px] font-bold uppercase tracking-wide text-[#57544a]">
+                    Suggested questions from this file
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    {activeDoc.suggestedQuestions.map((q) => (
+                      <button
+                        key={q}
+                        type="button"
+                        onClick={() => handleAsk(q)}
+                        className="px-3 py-1.5 rounded-full bg-[#FFE08A] border border-[#1B1B18] text-[#1B1B18] text-xs font-semibold cursor-pointer hover:bg-[#F5A623] transition-colors text-left"
+                      >
+                        {q}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <form
                 onSubmit={handleSubmit}
@@ -393,6 +415,22 @@ export default function ChatViewer({
                         “{msg.quote}”
                       </blockquote>
                     )}
+
+                    {msg.role === 'assistant' && msg.followUps?.length > 0 && (
+                      <div className="mt-3 pt-2.5 border-t border-[#e3d9bf] flex flex-wrap gap-1.5">
+                        {msg.followUps.map((followUp) => (
+                          <button
+                            key={followUp}
+                            type="button"
+                            disabled={isAsking}
+                            onClick={() => handleAsk(followUp)}
+                            className="px-2.5 py-1 rounded-full bg-[#FBF6EA] border border-[#1F5C4A] text-[#1F5C4A] text-[11px] font-semibold cursor-pointer hover:bg-[#1F5C4A] hover:text-white transition-colors disabled:opacity-50 text-left"
+                          >
+                            {followUp}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}
@@ -400,7 +438,7 @@ export default function ChatViewer({
               {isAsking && (
                 <div className="flex justify-start">
                   <div className="rounded-2xl px-4 py-3 text-sm bg-white border border-[#1B1B18] text-[#57544a] animate-pulse">
-                    Reading and checking your file…
+                    Finding your answer…
                   </div>
                 </div>
               )}

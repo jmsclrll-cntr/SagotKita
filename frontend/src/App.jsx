@@ -36,6 +36,7 @@ function App() {
   const [path, setPath] = useState(() => normalizePath(window.location.pathname))
   const [user, setUser] = useState(loadStoredUser)
   const [activeDoc, setActiveDoc] = useState(null)
+  const [openUploadOnHome, setOpenUploadOnHome] = useState(false)
 
   useEffect(() => {
     const handlePopState = () => {
@@ -105,6 +106,9 @@ function App() {
 
   const handleUploadFile = async (file) => {
     if (!file) return
+    if (activeDoc?.previewUrl) {
+      URL.revokeObjectURL(activeDoc.previewUrl)
+    }
     const previewUrl = URL.createObjectURL(file)
     setActiveDoc({
       status: 'reading',
@@ -121,6 +125,8 @@ function App() {
         fileUri: result.fileUri,
         mimeType: result.mimeType,
         fileName: result.fileName,
+        overview: result.overview || '',
+        suggestedQuestions: result.suggestedQuestions || [],
         previewUrl,
       })
     } catch (err) {
@@ -144,10 +150,17 @@ function App() {
     <>
       {showChat ? (
         <ChatViewer
+          key={activeDoc?.previewUrl || 'empty'}
           activeDoc={activeDoc}
           user={user}
-          onNavigate={(to) => navigate(to, { scrollTop: true })}
-          onUploadAnother={() => navigate('/', { scrollTop: true })}
+          onNavigate={(to) => {
+            setOpenUploadOnHome(false)
+            navigate(to, { scrollTop: true })
+          }}
+          onUploadAnother={() => {
+            setOpenUploadOnHome(true)
+            navigate('/', { scrollTop: true })
+          }}
         />
       ) : showAvatars ? (
         <Avatars
@@ -165,8 +178,13 @@ function App() {
       ) : (
         <Homepage
           user={user}
-          onNavigate={(to) => navigate(to, { scrollTop: to === '/' })}
+          onNavigate={(to) => {
+            setOpenUploadOnHome(false)
+            navigate(to, { scrollTop: to === '/' })
+          }}
           onUploadFile={handleUploadFile}
+          initialUploadOpen={openUploadOnHome}
+          onUploadModalClose={() => setOpenUploadOnHome(false)}
         />
       )}
 

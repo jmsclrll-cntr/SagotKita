@@ -246,7 +246,11 @@ export default function PdfHighlightViewer({
 
     return () => {
       cancelled = true
-      pdfDoc?.destroy().catch(() => {})
+      try {
+        Promise.resolve(pdfDoc?.destroy?.()).catch(() => {})
+      } catch {
+        // Ignore PDF cleanup errors on unmount
+      }
     }
   }, [url])
 

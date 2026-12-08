@@ -1026,8 +1026,14 @@ function HeroLiveDemo() {
     )
 }
 
-export default function Homepage({ onNavigate, user, onUploadFile }) {
-    const [isUploadOpen, setIsUploadOpen] = useState(false)
+export default function Homepage({
+    onNavigate,
+    user,
+    onUploadFile,
+    initialUploadOpen = false,
+    onUploadModalClose,
+}) {
+    const [isUploadOpen, setIsUploadOpen] = useState(Boolean(initialUploadOpen))
 
     const handleNavClick = (e, path) => {
         if (!onNavigate || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
@@ -1251,7 +1257,10 @@ export default function Homepage({ onNavigate, user, onUploadFile }) {
 
             <UploadPdfModal
                 isOpen={isUploadOpen}
-                onClose={() => setIsUploadOpen(false)}
+                onClose={() => {
+                    setIsUploadOpen(false)
+                    onUploadModalClose?.()
+                }}
                 onNavigate={onNavigate}
                 user={user}
                 onUploadFile={onUploadFile}
