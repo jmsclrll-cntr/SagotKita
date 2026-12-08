@@ -37,32 +37,32 @@ const FEATURE_CARDS = [
         title: 'Answers you can trust',
         dashed: false,
         items: [
-            'Clickable page citations',
-            'Says when it is not in the PDF',
-            'Reads scanned pages (OCR)',
-            'Suggested questions',
-            'Delete your chats and PDFs',
+            'Clickable page citations with auto-scroll',
+            'Highlights exact quotes inside your PDF',
+            'Says clearly when it is not in the file',
+            'Reads PDFs and images (including scanned pages)',
+            'Delete your chats, PDFs, or account anytime',
         ],
     },
     {
         title: 'Study and work faster',
         dashed: false,
         items: [
-            'One-tap summary',
-            'English, Tagalog or Taglish',
-            'Explain it simply',
-            'Reviewer mode: flashcards and quizzes',
-            'Copy or export answers',
+            'Instant file overview & smart suggested questions',
+            'One-tap summary, key points, and reviewer mode',
+            'English, Tagalog, or Taglish (short or detailed)',
+            'Suggested follow-up questions after every answer',
+            'Save PDFs & chat history, or export your chats',
         ],
     },
     {
         title: 'Soon',
         dashed: true,
         items: [
-            'Ask across several PDFs',
+            'Ask across several PDFs at once',
             'Voice questions and read-aloud',
-            'Shared folders',
-            'Photo to PDF',
+            'Google Drive & Dropbox import',
+            'Android mobile app (APK)',
         ],
     },
 ]
@@ -83,62 +83,135 @@ const ABOUT_PILLARS = [
     },
 ]
 
-function ReadingScreenPreview() {
-    const stages = [
-        { label: 'Uploading sample-handbook.pdf', state: 'Done', done: true },
-        { label: 'Reading 24 pages', state: 'Reading...', active: true },
-        { label: 'Indexing for questions', state: 'Waiting', done: false },
-    ]
-
+function UploadStartPreview() {
     return (
         <div
             role="img"
-            aria-label="The Reading your PDF screen with its progress bar and stages"
-            className="flex min-h-[360px] w-full max-w-[1000px] items-center justify-center overflow-hidden rounded-[18px] border-2 border-[#1B1B18] bg-[#1F5C4A] p-6 sm:h-[562px] sm:p-10"
+            aria-label="SagotKita home screen showing the Upload your PDF button"
+            className="flex min-h-[380px] w-full max-w-[1000px] flex-col overflow-hidden rounded-[18px] border-2 border-[#1B1B18] bg-[#FBF6EA] text-[#1B1B18] sm:h-[562px]"
         >
-            <div className="pointer-events-none flex w-full max-w-[540px] flex-col gap-5 rounded-[20px] border-2 border-[#1B1B18] bg-white p-7 text-[#1B1B18] shadow-[10px_10px_0_#1B1B18] sm:p-9">
-                <div className="flex items-center justify-between gap-3">
-                    <span className="font-display text-[22px] font-extrabold">
-                        Reading your PDF
-                    </span>
-                    <span className="rounded-full border border-[#1B1B18] bg-[#EFE6D2] px-3 py-1 text-[12px] font-semibold">
-                        68%
-                    </span>
+            <div className="pointer-events-none flex h-full flex-col">
+                <div className="flex items-center justify-between border-b border-[#e3d9bf] bg-[#FBF6EA] px-5 py-3">
+                    <BrandLogo className="text-[18px]" accentClassName="text-[#F5A623]" />
+                    <div className="flex items-center gap-4 text-[11px] font-semibold">
+                        <span>Home</span>
+                        <span>About</span>
+                        <span>Download</span>
+                        <span className="rounded-full border border-[#1B1B18] bg-[#F5A623] px-3 py-1 text-[11px] font-bold">
+                            Sign in
+                        </span>
+                    </div>
                 </div>
 
-                <p className="m-0 text-[14px] text-[#5C5A52]">
-                    sample-handbook.pdf · 24 pages
-                </p>
-
-                <div className="h-4 w-full overflow-hidden rounded-full border-2 border-[#1B1B18] bg-[#FBF6EA]">
-                    <div className="h-full w-[68%] rounded-full bg-[#FFE08A]" />
-                </div>
-
-                <div className="flex flex-col gap-3 pt-1">
-                    {stages.map((stage) => (
-                        <div
-                            key={stage.label}
-                            className={`flex items-center justify-between rounded-[12px] border-2 px-4 py-3 text-[14px] ${stage.active
-                                ? 'border-[#1B1B18] bg-[#FFE08A]/35 font-semibold'
-                                : stage.done
-                                    ? 'border-[#1B1B18] bg-[#FBF6EA]'
-                                    : 'border-[#EFE6D2] bg-white text-[#5C5A52]'
-                                }`}
-                        >
-                            <span className="flex items-center gap-2.5">
-                                <span
-                                    className={`inline-block h-2.5 w-2.5 rounded-full ${stage.done
-                                        ? 'bg-[#1F5C4A]'
-                                        : stage.active
-                                            ? 'bg-[#FFE08A] ring-2 ring-[#1B1B18]'
-                                            : 'bg-[#EFE6D2]'
-                                        }`}
-                                />
-                                {stage.label}
-                            </span>
-                            <span className="text-[12px] font-semibold">{stage.state}</span>
+                <div className="grid flex-1 grid-cols-1 items-center gap-6 p-6 sm:grid-cols-[1fr_1.1fr] sm:p-10">
+                    <div className="flex flex-col items-start gap-3">
+                        <div className="font-display text-[36px] leading-[1.03] font-extrabold sm:text-[44px]">
+                            <span className="block text-[#1F5C4A]">Tanong mo,</span>
+                            <span className="block text-[#F5A623]">sagot kita.</span>
                         </div>
-                    ))}
+                        <p className="m-0 max-w-[290px] text-[12px] leading-[1.5] text-[#1B1B18]">
+                            Drop in a PDF and ask away. Answers come from your
+                            file, with the page number to prove it.
+                        </p>
+                        <span className="inline-flex items-center rounded-[12px] border-2 border-[#1B1B18] bg-[#F5A623] px-5 py-2.5 text-[13px] font-bold text-[#1B1B18] shadow-[5px_5px_0_#1B1B18] ring-4 ring-[#FFE08A]">
+                            Upload your PDF
+                        </span>
+                        <p className="m-0 text-[10px] leading-[1.45] text-[#5C5A52]">
+                            PDF or image, up to 10 MB. Sign in to unlock saved
+                            PDFs and chat history.
+                        </p>
+                    </div>
+
+                    <div className="flex flex-col gap-3">
+                        <div className="-rotate-2 rounded-2xl border-2 border-[#1B1B18] bg-white p-4 shadow-[7px_7px_0_#1B1B18]">
+                            <div className="mb-2.5 flex items-center justify-between">
+                                <span className="font-display text-[13px] font-bold">
+                                    sample-handbook.pdf
+                                </span>
+                                <span className="rounded-full bg-[#1B1B18] px-2.5 py-0.5 text-[10px] font-bold text-white">
+                                    Page 5
+                                </span>
+                            </div>
+                            <div className="space-y-2">
+                                <div className="h-2 w-[85%] rounded bg-[#EFE6D2]" />
+                                <div className="rounded-lg bg-[#FFE08A] px-2.5 py-1.5 text-[11px] font-medium">
+                                    Standard office hours run from 9:00 AM to 6:00 PM daily.
+                                </div>
+                                <div className="h-2 w-[78%] rounded bg-[#EFE6D2]" />
+                            </div>
+                        </div>
+
+                        <div className="flex flex-col gap-1.5 text-[11px]">
+                            <span className="self-end rounded-xl border border-[#1B1B18] bg-[#EFE6D2] px-3 py-1.5 font-semibold">
+                                Anong oras ang pasok?
+                            </span>
+                            <span className="self-start rounded-xl border border-[#1B1B18] bg-white px-3 py-1.5">
+                                Core hours start at 9:00 AM.
+                            </span>
+                        </div>
+
+                        <div className="flex flex-wrap gap-1.5">
+                            {['Kailan dapat mag-file ng leave?', 'Ilang araw ang sick leave?', 'Anong oras ang pasok?'].map((q, idx) => (
+                                <span
+                                    key={q}
+                                    className={`rounded-full border border-[#1B1B18] px-2.5 py-0.5 text-[9px] font-semibold ${idx === 2 ? 'bg-[#F5A623] text-[#1B1B18]' : 'bg-[#1F5C4A] text-white'}`}
+                                >
+                                    {q}
+                                </span>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    )
+}
+
+function ReadingScreenPreview() {
+    return (
+        <div
+            role="img"
+            aria-label="SagotKita reading screen while processing an uploaded PDF"
+            className="flex min-h-[380px] w-full max-w-[1000px] flex-col overflow-hidden rounded-[18px] border-2 border-[#1B1B18] bg-[#FBF6EA] text-[#1B1B18] sm:h-[562px]"
+        >
+            <div className="pointer-events-none flex h-full flex-col">
+                <div className="flex items-center justify-between border-b border-[#e3d9bf] bg-[#FBF6EA] px-5 py-3">
+                    <BrandLogo className="text-[18px]" accentClassName="text-[#F5A623]" />
+                    <div className="flex items-center gap-2.5">
+                        <span className="text-[11px] text-[#57544a]">
+                            30 questions left today
+                        </span>
+                        <span className="flex h-7 w-7 items-center justify-center rounded-full border border-[#1B1B18] bg-[#FFE08A] text-[11px] font-bold">
+                            C
+                        </span>
+                    </div>
+                </div>
+
+                <div className="flex flex-1 items-center justify-center p-6">
+                    <div className="flex w-full max-w-[380px] flex-col items-center gap-4 rounded-2xl border-2 border-[#1B1B18] bg-white p-7 text-center shadow-[6px_6px_0_#1B1B18]">
+                        <div className="flex h-20 w-16 flex-col justify-between rounded-xl border-2 border-[#1B1B18] bg-[#FBF6EA] p-2.5">
+                            <div className="h-1.5 w-8 rounded bg-[#d8d0bc]" />
+                            <div className="h-1.5 w-full rounded bg-[#d8d0bc]" />
+                            <div className="h-1.5 w-9 rounded bg-[#F5A623]" />
+                            <div className="h-1.5 w-10 rounded bg-[#d8d0bc]" />
+                            <div className="h-1.5 w-6 rounded bg-[#d8d0bc]" />
+                        </div>
+
+                        <span className="inline-flex items-center gap-2 rounded-full border border-[#1B1B18] bg-[#FFE08A] px-3 py-1 text-[11px] font-semibold">
+                            <span className="h-2 w-2 rounded-full bg-[#1F5C4A]" />
+                            Reading sample-handbook.pdf…
+                        </span>
+
+                        <div>
+                            <p className="m-0 font-display text-[22px] font-bold text-[#1F5C4A]">
+                                Binabasa na ng SagotKita…
+                            </p>
+                            <p className="mt-1.5 mb-0 text-[13px] text-[#57544a]">
+                                Processing your file with Google Gemini so every
+                                answer is accurate and cited.
+                            </p>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -149,70 +222,95 @@ function ChatScreenPreview() {
     return (
         <div
             role="img"
-            aria-label="The chat screen: PDF preview on the left, questions and answers on the right"
-            className="flex min-h-[380px] w-full max-w-[1000px] flex-col overflow-hidden rounded-[18px] border-2 border-[#1B1B18] bg-white sm:h-[562px]"
+            aria-label="SagotKita ready screen showing overview, quick actions, and suggested questions"
+            className="flex min-h-[380px] w-full max-w-[1000px] flex-col overflow-hidden rounded-[18px] border-2 border-[#1B1B18] bg-[#FBF6EA] text-[#1B1B18] sm:h-[562px]"
         >
             <div className="pointer-events-none flex h-full flex-col">
-                <div className="flex items-center justify-between bg-[#1F5C4A] px-5 py-3 text-white">
-                    <BrandLogo className="text-[18px]" />
-                    <span className="text-[13px] font-medium">
-                        sample-handbook.pdf · Page 12 of 24
-                    </span>
+                <div className="flex items-center justify-between border-b border-[#e3d9bf] bg-[#FBF6EA] px-5 py-3">
+                    <BrandLogo className="text-[18px]" accentClassName="text-[#F5A623]" />
+                    <div className="flex items-center gap-2.5">
+                        <span className="text-[11px] text-[#57544a]">
+                            30 questions left today
+                        </span>
+                        <span className="flex h-7 w-7 items-center justify-center rounded-full border border-[#1B1B18] bg-[#FFE08A] text-[11px] font-bold">
+                            C
+                        </span>
+                    </div>
                 </div>
 
-                <div className="flex flex-1 flex-col sm:flex-row">
-                    <div className="flex flex-1 items-center justify-center bg-[#EFE6D2] p-5">
-                        <div className="flex h-full w-full max-w-[380px] flex-col gap-3 rounded-[10px] border-2 border-[#1B1B18] bg-white p-5 text-[13px] text-[#1B1B18] shadow-[6px_6px_0_#1B1B18]">
-                            <div className="flex items-center justify-between border-b border-[#EFE6D2] pb-2 font-display text-[15px] font-bold">
-                                <span>4. Leave Policy</span>
-                                <span className="text-[12px] font-semibold text-[#5C5A52]">
-                                    Page 12
-                                </span>
+                <div className="flex flex-1 items-center justify-center p-6 sm:p-8">
+                    <div className="grid w-full max-w-[780px] grid-cols-1 items-center gap-7 sm:grid-cols-[200px_1fr]">
+                        <div className="flex justify-center">
+                            <div className="flex h-36 w-48 -rotate-2 flex-col justify-between rounded-2xl border-2 border-[#1B1B18] bg-white p-4 shadow-[6px_6px_0_#1B1B18]">
+                                <div className="space-y-2">
+                                    <div className="h-2 w-20 rounded-full bg-[#e3d9bf]" />
+                                    <div className="h-2 w-full rounded-full bg-[#e3d9bf]" />
+                                    <div className="h-2 w-4/5 rounded-full bg-[#FFE08A]" />
+                                    <div className="h-2 w-3/4 rounded-full bg-[#e3d9bf]" />
+                                </div>
+                                <div>
+                                    <span className="inline-block rounded-full bg-[#1B1B18] px-2.5 py-0.5 text-[10px] font-semibold text-white">
+                                        24 pages
+                                    </span>
+                                </div>
                             </div>
-                            <div className="h-2.5 w-full rounded bg-[#EFE6D2]" />
-                            <div className="h-2.5 w-[82%] rounded bg-[#EFE6D2]" />
-                            <p className="m-0 rounded-[6px] bg-[#FFE08A] px-2.5 py-2 font-medium leading-[1.45]">
-                                Employees must file leave requests at least five working days in
-                                advance through the HR portal.
+                        </div>
+
+                        <div className="flex flex-col items-start gap-2.5">
+                            <span className="inline-flex items-center rounded-full border border-[#1B1B18]/40 bg-[#FFE08A] px-2.5 py-0.5 text-[11px] font-semibold">
+                                ✓ Ready · sample-handbook.pdf
+                            </span>
+
+                            <div className="font-display text-[30px] leading-[1.08] font-extrabold">
+                                <span className="block text-[#1F5C4A]">Handa na!</span>
+                                <span className="block text-[#F5A623]">Tanong ka na.</span>
+                            </div>
+
+                            <p className="m-0 text-[12px] leading-[1.45] text-[#57544a]">
+                                Employee handbook covering leave requests, office hours,
+                                and reimbursement guidelines.
                             </p>
-                            <div className="h-2.5 w-[90%] rounded bg-[#EFE6D2]" />
-                            <div className="h-2.5 w-[68%] rounded bg-[#EFE6D2]" />
-                            <div className="h-2.5 w-[76%] rounded bg-[#EFE6D2]" />
-                        </div>
-                    </div>
 
-                    <div className="flex flex-1 flex-col justify-between border-t-2 border-[#1B1B18] bg-white p-5 sm:border-t-0 sm:border-l-2">
-                        <div className="flex flex-col gap-3 text-[14px]">
-                            <div className="flex flex-wrap gap-2">
-                                <span className="rounded-full border border-[#1B1B18] bg-[#FBF6EA] px-3 py-1 text-[12px] font-semibold">
-                                    Summarize this PDF
+                            <div className="flex flex-wrap gap-1.5">
+                                {['Summarize this file', 'List the key points', 'Reviewer mode'].map((chip) => (
+                                    <span
+                                        key={chip}
+                                        className="rounded-full bg-[#1F5C4A] px-2.5 py-1 text-[10px] font-semibold text-white"
+                                    >
+                                        {chip}
+                                    </span>
+                                ))}
+                            </div>
+
+                            <div className="flex flex-col gap-1">
+                                <span className="text-[9px] font-bold tracking-wide text-[#57544a] uppercase">
+                                    Suggested questions from this file
                                 </span>
-                                <span className="rounded-full border border-[#1B1B18] bg-[#FBF6EA] px-3 py-1 text-[12px] font-semibold">
-                                    Leave policy?
+                                <div className="flex flex-wrap gap-1.5">
+                                    {['When should I file a leave?', 'How many sick leave days?'].map((q) => (
+                                        <span
+                                            key={q}
+                                            className="rounded-full border border-[#1B1B18] bg-[#FFE08A] px-2.5 py-1 text-[10px] font-semibold"
+                                        >
+                                            {q}
+                                        </span>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <div className="mt-1 flex w-full items-center gap-2">
+                                <span className="flex-1 rounded-xl border-2 border-[#1B1B18] bg-white px-3 py-2 text-[12px] text-[#8a8371]">
+                                    Ask about your file...
+                                </span>
+                                <span className="rounded-xl border-2 border-[#1B1B18] bg-[#F5A623] px-4 py-2 text-[12px] font-bold">
+                                    Ask
                                 </span>
                             </div>
 
-                            <span className="self-end rounded-[16px_16px_4px_16px] bg-[#1F5C4A] px-4 py-2.5 font-medium text-white">
-                                Kailan dapat mag-file ng leave?
-                            </span>
-
-                            <div className="flex flex-col items-start gap-2">
-                                <span className="rounded-[16px_16px_16px_4px] border border-[#EFE6D2] bg-[#FBF6EA] px-4 py-2.5 leading-[1.5]">
-                                    Five working days ahead through the HR portal.
-                                </span>
-                                <span className="rounded-full border border-[#1B1B18] bg-[#FFE08A] px-3 py-1 text-[12px] font-semibold">
-                                    Source: page 12
-                                </span>
+                            <div className="flex gap-3 text-[11px] font-semibold">
+                                <span className="text-[#1F5C4A] underline">Open full chat</span>
+                                <span className="text-[#57544a] underline">Upload another file</span>
                             </div>
-                        </div>
-
-                        <div className="mt-4 flex items-center gap-2.5">
-                            <span className="flex-1 rounded-[12px] border-2 border-[#9C988B] px-4 py-2.5 text-[14px] text-[#5C5A52]">
-                                Ano ang tanong mo?
-                            </span>
-                            <span className="rounded-[12px] border-2 border-[#1B1B18] bg-[#F5A623] px-5 py-2.5 text-[14px] font-semibold text-[#1B1B18] shadow-[3px_3px_0_#1B1B18]">
-                                Ask
-                            </span>
                         </div>
                     </div>
                 </div>
@@ -225,37 +323,97 @@ function CitationCloseUpPreview() {
     return (
         <div
             role="img"
-            aria-label="Close view of the chat screen: the highlighted line on the page beside the answer and its source link"
-            className="flex min-h-[380px] w-full max-w-[1000px] overflow-hidden rounded-[18px] border-2 border-[#1B1B18] bg-white sm:h-[562px]"
+            aria-label="SagotKita split view: highlighted PDF page on the left beside the cited answer and follow-ups on the right"
+            className="flex min-h-[380px] w-full max-w-[1000px] flex-col overflow-hidden rounded-[18px] border-2 border-[#1B1B18] bg-[#FBF6EA] text-[#1B1B18] sm:h-[562px]"
         >
-            <div className="pointer-events-none flex w-full flex-col sm:flex-row">
-                <div className="flex flex-[1.15] items-center justify-center bg-[#EFE6D2] p-6 sm:p-8">
-                    <div className="flex w-full flex-col gap-4 rounded-[14px] border-2 border-[#1B1B18] bg-white p-6 shadow-[8px_8px_0_#1B1B18]">
-                        <div className="flex items-center justify-between text-[13px] font-semibold text-[#5C5A52]">
-                            <span>sample-handbook.pdf</span>
-                            <span>Page 12</span>
-                        </div>
-                        <div className="h-3 w-[85%] rounded bg-[#EFE6D2]" />
-                        <div className="rounded-[10px] border-2 border-[#1B1B18] bg-[#FFE08A] p-4 text-[17px] font-semibold leading-[1.5] text-[#1B1B18]">
-                            File leave requests at least five working days in advance.
-                        </div>
-                        <div className="h-3 w-[92%] rounded bg-[#EFE6D2]" />
-                        <div className="h-3 w-[70%] rounded bg-[#EFE6D2]" />
+            <div className="pointer-events-none flex h-full flex-col">
+                <div className="flex items-center justify-between border-b border-[#e3d9bf] bg-[#FBF6EA] px-5 py-3">
+                    <BrandLogo className="text-[18px]" accentClassName="text-[#F5A623]" />
+                    <div className="flex items-center gap-2.5">
+                        <span className="text-[11px] text-[#57544a]">
+                            29 questions left today
+                        </span>
+                        <span className="flex h-7 w-7 items-center justify-center rounded-full border border-[#1B1B18] bg-[#FFE08A] text-[11px] font-bold">
+                            C
+                        </span>
                     </div>
                 </div>
 
-                <div className="flex flex-1 flex-col justify-center gap-4 border-t-2 border-[#1B1B18] bg-white p-6 sm:border-t-0 sm:border-l-2 sm:p-8">
-                    <span className="self-end rounded-[16px_16px_4px_16px] bg-[#1F5C4A] px-4 py-3 text-[15px] font-medium text-white">
-                        How early should I file a leave?
-                    </span>
+                <div className="grid flex-1 grid-cols-1 sm:grid-cols-2">
+                    {/* Left: Highlighted PDF Viewer */}
+                    <div className="flex flex-col border-b border-[#e3d9bf] bg-[#ece5d5] sm:border-r sm:border-b-0">
+                        <div className="flex items-center justify-between border-b border-[#e3d9bf] bg-[#FBF6EA] px-3.5 py-2 text-[11px]">
+                            <span className="font-bold">sample-handbook.pdf</span>
+                            <span className="font-semibold text-[#1F5C4A] underline">
+                                Upload another
+                            </span>
+                        </div>
 
-                    <div className="flex flex-col items-start gap-3">
-                        <span className="rounded-[16px_16px_16px_4px] border-2 border-[#1B1B18] bg-[#FBF6EA] px-4 py-3 text-[16px] leading-[1.5]">
-                            You need to file leave requests at least five working days ahead.
-                        </span>
-                        <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#1B1B18] bg-[#FFE08A] px-4 py-1.5 text-[14px] font-semibold shadow-[3px_3px_0_#1B1B18]">
-                            Source: page 12 ↗
-                        </span>
+                        <div className="flex flex-1 flex-col items-center gap-2.5 p-4">
+                            <span className="rounded-full bg-[#1B1B18] px-3 py-0.5 text-[10px] font-bold text-[#FFE08A]">
+                                Showing Page 12 of 24
+                            </span>
+
+                            <div className="relative flex w-full max-w-[360px] flex-1 flex-col gap-2.5 rounded border-2 border-[#F5A623] bg-white p-4 text-[12px] shadow-sm">
+                                <span className="absolute top-2 right-2 rounded bg-[#1B1B18]/75 px-1.5 py-0.5 text-[9px] font-semibold text-white">
+                                    Page 12
+                                </span>
+                                <span className="font-display text-[14px] font-bold">
+                                    4. Leave Policy
+                                </span>
+                                <div className="h-2 w-[85%] rounded bg-[#EFE6D2]" />
+                                <p className="m-0 leading-[1.55] text-[#1B1B18]">
+                                    <span className="rounded-[2px] border-b-2 border-[#F5A623] bg-[#ffdd4a]/85 px-0.5 font-medium">
+                                        Employees must file leave requests at least
+                                        five working days in advance through the HR
+                                        portal.
+                                    </span>{' '}
+                                    Managers review requests within two business days.
+                                </p>
+                                <div className="h-2 w-[90%] rounded bg-[#EFE6D2]" />
+                                <div className="h-2 w-[72%] rounded bg-[#EFE6D2]" />
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Right: Q&A Chat */}
+                    <div className="flex flex-col justify-between bg-[#FBF6EA] p-4">
+                        <div className="flex flex-col gap-3 text-[12px]">
+                            <span className="max-w-[85%] self-end rounded-2xl border border-[#1B1B18] bg-[#FFE08A] px-3.5 py-2 font-medium">
+                                Kailan dapat mag-file ng leave?
+                            </span>
+
+                            <div className="flex max-w-[92%] flex-col items-start gap-2 self-start rounded-2xl border border-[#1B1B18] bg-white p-3.5 shadow-[3px_3px_0_#1B1B18]">
+                                <p className="m-0 leading-[1.5]">
+                                    Kailangan mag-file ng leave nang hindi bababa sa
+                                    limang working days nang mas maaga sa HR portal.
+                                </p>
+                                <span className="rounded-full border border-[#1B1B18] bg-[#F5A623] px-2.5 py-0.5 text-[10px] font-bold">
+                                    Page 12
+                                </span>
+                                <p className="m-0 border-l-2 border-[#1F5C4A] pl-2.5 text-[11px] text-[#57544a] italic">
+                                    “Employees must file leave requests at least five
+                                    working days in advance through the HR portal.”
+                                </p>
+                                <div className="mt-1 flex w-full flex-wrap gap-1.5 border-t border-[#e3d9bf] pt-2">
+                                    <span className="rounded-full border border-[#1F5C4A] bg-[#FBF6EA] px-2 py-0.5 text-[10px] font-semibold text-[#1F5C4A]">
+                                        How many sick leave days?
+                                    </span>
+                                    <span className="rounded-full border border-[#1F5C4A] bg-[#FBF6EA] px-2 py-0.5 text-[10px] font-semibold text-[#1F5C4A]">
+                                        Who approves leave requests?
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="mt-3 flex items-center gap-2 border-t border-[#e3d9bf] pt-3">
+                            <span className="flex-1 rounded-xl border-2 border-[#1B1B18] bg-white px-3 py-2 text-[12px] text-[#8a8371]">
+                                Ask a follow-up question...
+                            </span>
+                            <span className="rounded-xl border-2 border-[#1B1B18] bg-[#F5A623] px-4 py-2 text-[12px] font-bold">
+                                Ask
+                            </span>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -511,24 +669,31 @@ function PhoneMockup() {
 
 const THREE_STEPS = [
     {
-        id: 'upload',
+        id: 'start',
         title: '1. I-upload',
         description:
-            'Add your PDF, then wait while SagotKita reads it. The progress card shows each stage.',
+            'Click “Upload your PDF” on the home page and drop or pick your PDF or image (up to 10 MB). Sign in if you want it saved.',
+        Preview: UploadStartPreview,
+    },
+    {
+        id: 'read',
+        title: '2. Hintaying basahin',
+        description:
+            'SagotKita reads every page of your file and automatically prepares an overview and suggested questions.',
         Preview: ReadingScreenPreview,
     },
     {
         id: 'ask',
-        title: '2. Magtanong',
+        title: '3. Magtanong',
         description:
-            'Type your question in the box at the bottom right, then press Ask. You can also pick a suggestion.',
+            'Use a quick action, tap a suggested question from your file, or type your own question in English, Tagalog, or Taglish.',
         Preview: ChatScreenPreview,
     },
     {
         id: 'check',
-        title: '3. I-check',
+        title: '4. I-check',
         description:
-            'Tap “Source: page 12” under the answer, then compare it with the highlighted line on the page.',
+            'View your PDF and chat side by side. Click any Page pill to jump right to the highlighted quote and explore follow-up questions.',
         Preview: CitationCloseUpPreview,
     },
 ]
@@ -600,13 +765,13 @@ function ThreeStepsCarousel() {
     return (
         <main className="mx-auto box-border flex w-full max-w-[1440px] flex-col justify-center gap-10 px-6 py-20">
             <h2 className="m-0 font-display text-[38px] font-bold">
-                Three steps, tapos.
+                Four steps, tapos.
             </h2>
 
             <div
                 role="region"
                 aria-roledescription="carousel"
-                aria-label="Three steps, tapos."
+                aria-label="Four steps, tapos."
                 tabIndex={0}
                 onKeyDown={handleKeyDown}
                 onWheel={handleWheel}
@@ -1042,7 +1207,10 @@ export default function Homepage({
     }
 
     return (
-        <div className="flex min-h-screen flex-col bg-[#FBF6EA] font-sans text-[#1B1B18]">
+        <div
+            id="home"
+            className="flex min-h-screen flex-col bg-[#FBF6EA] font-sans text-[#1B1B18]"
+        >
             <Navbar onNavigate={onNavigate} user={user} />
 
             {/* Hero Wrapper */}
@@ -1070,7 +1238,7 @@ export default function Homepage({
 
                         <div className="flex max-w-[440px] flex-col gap-2 text-[14px] leading-[1.5]">
                             <span>
-                                PDF only, up to [SIZE LIMIT]. You can also drag a file anywhere
+                                PDF or image, up to 10 MB. You can also drag a file anywhere
                                 here.
                             </span>
                             <p className="m-0">
@@ -1107,10 +1275,10 @@ export default function Homepage({
                 </section>
             </div>
 
-            {/* Home */}
+            {/* Features */}
             <section
-                id="home"
-                className="mx-auto box-border flex w-full max-w-[1440px] scroll-    mt-24 flex-col justify-center gap-7 px-6 pt-20 pb-12"
+                id="features"
+                className="mx-auto box-border flex w-full max-w-[1440px] scroll-mt-24 flex-col justify-center gap-7 px-6 pt-20 pb-12"
             >
                 <h2 className="m-0 font-display text-[38px] font-bold">What this Website has!</h2>
 
@@ -1133,9 +1301,14 @@ export default function Homepage({
                     ))}
                 </div>
 
-                <p className="m-0 text-[14px]">
-                    Your file is read by an AI service. [WHERE FILES ARE STORED AND WHEN
-                    THEY ARE DELETED]. File and daily question limits: [YOUR LIMITS].
+                <p className="m-0 text-[14px] text-[#5C5A52] leading-[1.6]">
+                    Your file is read by an AI service (Google Gemini with Groq
+                    fallback). Signed-in uploads are stored privately in Supabase
+                    Storage and auto-deleted after 90 days of inactivity, or
+                    anytime you delete them. Limits: Guest — 10 MB, 50 pages, 5
+                    questions/day (not saved); Free account — up to 5 saved PDFs
+                    (25 MB total), 10 MB &amp; 100 pages per PDF, 30
+                    questions/day.
                 </p>
             </section>
 

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import GoogleButton from '../components/GoogleButton.jsx'
 import AuthLayout from '../layouts/AuthLayout.jsx'
+import { isSupabaseConfigured, supabase } from '../lib/supabase.js'
 
 const DEMO_EMAIL = 'cantre@gmail.com'
 const DEMO_PASSWORD = '1234'
@@ -14,6 +15,8 @@ export default function SignIn({
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   const handleNavClick = (e, path) => {
     if (!onNavigate || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
@@ -21,17 +24,83 @@ export default function SignIn({
     onNavigate(path)
   }
 
-  const handleSubmit = (e) => {
-    e.preventDefault()
-    if (
-      email.trim().toLowerCase() === DEMO_EMAIL &&
-      password === DEMO_PASSWORD
-    ) {
-      setError('')
-      onSignIn?.({ name: 'Cantre', email: DEMO_EMAIL })
+  const handleGoogleSignIn = async () => {
+    setError('')
+    setNotice('')
+    if (!isSupabaseConfigured || !supabase) {
+      setError('Add your Supabase keys first to use Google sign-in.')
       return
     }
-    setError('Invalid email or password.')
+    const { error: oauthErr } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: `${window.location.origin}/profile` },
+    })
+    if (oauthErr) setError(oauthErr.message)
+  }
+
+  const handleForgotPassword = async () => {
+    setError('')
+    setNotice('')
+    const trimmed = email.trim()
+    if (!trimmed) {
+      setError('Enter your email address first so we can send a reset link.')
+      return
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      setNotice('Demo mode is active. Use cantre@gmail.com / 1234 to sign in.')
+      return
+    }
+    const { error: resetErr } = await supabase.auth.resetPasswordForEmail(
+      trimmed,
+      { redirectTo: `${window.location.origin}/profile` },
+    )
+    if (resetErr) {
+      setError(resetErr.message)
+      return
+    }
+    setNotice('Password reset link sent. Check your email inbox.')
+  }
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    setError('')
+    setNotice('')
+
+    if (!isSupabaseConfigured || !supabase) {
+      if (
+        email.trim().toLowerCase() === DEMO_EMAIL &&
+        password === DEMO_PASSWORD
+      ) {
+        onSignIn?.({ name: 'Cantre', email: DEMO_EMAIL })
+        return
+      }
+      setError('Invalid email or password.')
+      return
+    }
+
+    setIsSubmitting(true)
+    try {
+      const { data, error: signInErr } =
+        await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        })
+      if (signInErr) {
+        setError(signInErr.message)
+        return
+      }
+      const authUser = data.user
+      onSignIn?.({
+        id: authUser?.id,
+        name:
+          authUser?.user_metadata?.full_name ||
+          authUser?.email?.split('@')[0] ||
+          'User',
+        email: authUser?.email || email.trim(),
+      })
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -54,7 +123,7 @@ export default function SignIn({
           Sign in
         </h1>
 
-        <GoogleButton />
+        <GoogleButton onClick={handleGoogleSignIn} />
 
         <span className="text-center text-[13px] text-[#5C5A52]">
           or use your email
@@ -66,6 +135,15 @@ export default function SignIn({
             className="m-0 rounded-[10px] border-2 border-[#1B1B18] bg-[#FFE08A] px-3.5 py-2.5 text-[13px] font-semibold text-[#1B1B18]"
           >
             {error}
+          </p>
+        )}
+
+        {notice && (
+          <p
+            role="status"
+            className="m-0 rounded-[10px] border-2 border-[#1F5C4A] bg-[#FBF6EA] px-3.5 py-2.5 text-[13px] font-semibold text-[#1F5C4A]"
+          >
+            {notice}
           </p>
         )}
 
@@ -103,6 +181,7 @@ export default function SignIn({
 
         <button
           type="button"
+          onClick={handleForgotPassword}
           className="min-h-[44px] cursor-pointer self-end border-0 bg-transparent p-0 font-sans text-[14px] text-[#1F5C4A] hover:text-[#174739]"
         >
           Forgot password?
@@ -110,9 +189,10 @@ export default function SignIn({
 
         <button
           type="submit"
-          className="min-h-[52px] cursor-pointer rounded-[12px] border-2 border-[#1B1B18] bg-[#F5A623] font-sans text-[15px] font-semibold text-[#1B1B18] shadow-[5px_5px_0_#1B1B18] transition-transform hover:-translate-x-0.5 hover:-translate-y-0.5"
+          disabled={isSubmitting}
+          className="min-h-[52px] cursor-pointer rounded-[12px] border-2 border-[#1B1B18] bg-[#F5A623] font-sans text-[15px] font-semibold text-[#1B1B18] shadow-[5px_5px_0_#1B1B18] transition-transform hover:-translate-x-0.5 hover:-translate-y-0.5 disabled:opacity-60"
         >
-          Sign in
+          {isSubmitting ? 'Signing in…' : 'Sign in'}
         </button>
 
         <p className="m-0 text-center text-[14px]">

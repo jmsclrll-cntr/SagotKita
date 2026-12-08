@@ -1,0 +1,14 @@
+{
+  "expo": {
+    "name": "SagotKita",
+    "slug": "sagotkita",
+    "scheme": "sagotkita",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#FBF6EA",
+    "ios": {
+      "supportsTablet": true
+    }
+  }
+}

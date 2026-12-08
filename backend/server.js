@@ -1,4 +1,5 @@
 import 'dotenv/config'
+import crypto from 'node:crypto'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -7,16 +8,37 @@ import express from 'express'
 import multer from 'multer'
 import { PDFParse } from 'pdf-parse'
 import { GoogleGenAI, Type } from '@google/genai'
+import {
+  ABSOLUTE_MAX_FILE_BYTES,
+  AUTO_DELETE_DAYS,
+  LEGACY_MAX_FILE_BYTES,
+  PLAN_LIMITS,
+  formatBytes,
+  getLimits,
+  refundGuestQuestion,
+  reserveGuestQuestion,
+} from './lib/limits.js'
+import {
+  FILE_BUCKET,
+  getOrCreateProfile,
+  isDatabaseEnabled,
+  supabaseAdmin,
+} from './lib/supabase.js'
+import { getUsageSummary } from './lib/usage.js'
+import { attachUser } from './middleware/auth.js'
+import accountRouter from './routes/account.js'
+import libraryRouter from './routes/library.js'
 
 const app = express()
 const port = Number(process.env.PORT) || 5000
 
 app.use(cors())
 app.use(express.json({ limit: '2mb' }))
+app.use(attachUser)
 
 const upload = multer({
   dest: os.tmpdir(),
-  limits: { fileSize: 25 * 1024 * 1024 },
+  limits: { fileSize: ABSOLUTE_MAX_FILE_BYTES },
   fileFilter: (_req, file, cb) => {
     const allowed =
       file.mimetype === 'application/pdf' ||
@@ -32,9 +54,9 @@ const upload = multer({
 const docTextCache = new Map()
 let geminiCooldownUntil = 0
 
-function cacheDocText(uri, text) {
-  if (!uri || !text) return
-  if (docTextCache.size >= 20) {
+function cacheDocText(key, text) {
+  if (!key || !text) return
+  if (docTextCache.size >= 30) {
     const oldestKey = docTextCache.keys().next().value
     docTextCache.delete(oldestKey)
   }
@@ -43,20 +65,30 @@ function cacheDocText(uri, text) {
     text: p,
     lower: p.toLowerCase(),
   }))
-  docTextCache.set(uri, { fullText: text, pages })
+  docTextCache.set(key, { fullText: text, pages })
 }
 
-async function extractPdfText(filePath) {
+async function extractPdfInfo(filePath) {
   const buffer = await fs.readFile(filePath)
   const parser = new PDFParse({ data: buffer })
   try {
     const result = await parser.getText()
     if (Array.isArray(result?.pages) && result.pages.length > 0) {
-      return result.pages
-        .map((p, idx) => `[Page ${p.num || idx + 1}]\n${p.text || ''}`)
+      const pageList = result.pages.map((p, idx) => ({
+        pageNumber: p.num || idx + 1,
+        content: p.text || '',
+      }))
+      const text = pageList
+        .map((p) => `[Page ${p.pageNumber}]\n${p.content}`)
         .join('\n\n')
+      return { text, pageCount: pageList.length, pageList }
     }
-    return result?.text || ''
+    const text = result?.text || ''
+    return {
+      text,
+      pageCount: text ? 1 : 0,
+      pageList: text ? [{ pageNumber: 1, content: text }] : [],
+    }
   } finally {
     await parser.destroy().catch(() => {})
   }
@@ -72,11 +104,97 @@ function getAiClient() {
   return new GoogleGenAI({ apiKey })
 }
 
+async function uploadToGemini(filePath, mimeType, displayName) {
+  const ai = getAiClient()
+  const uploaded = await ai.files.upload({
+    file: filePath,
+    config: { mimeType, displayName },
+  })
+
+  let fileInfo = uploaded
+  let attempts = 0
+  while (fileInfo.state === 'PROCESSING' && attempts < 60) {
+    await new Promise((r) => setTimeout(r, 300))
+    fileInfo = await ai.files.get({ name: fileInfo.name })
+    attempts += 1
+  }
+
+  if (fileInfo.state === 'FAILED') {
+    throw new Error('Gemini failed to process this file.')
+  }
+
+  return {
+    fileUri: fileInfo.uri,
+    mimeType: fileInfo.mimeType || mimeType,
+    expiresAt: new Date(Date.now() + 47 * 60 * 60 * 1000).toISOString(),
+  }
+}
+
+async function loadDocumentPagesFromDb(documentId) {
+  const { data, error } = await supabaseAdmin
+    .from('document_pages')
+    .select('page_number, content')
+    .eq('document_id', documentId)
+    .order('page_number', { ascending: true })
+  if (error || !data?.length) return null
+
+  const text = data
+    .map((p) => `[Page ${p.page_number}]\n${p.content || ''}`)
+    .join('\n\n')
+  cacheDocText(`doc:${documentId}`, text)
+  return docTextCache.get(`doc:${documentId}`)
+}
+
+async function ensureFreshGeminiUri(doc) {
+  const now = Date.now()
+  const expiresMs = doc.gemini_expires_at
+    ? new Date(doc.gemini_expires_at).getTime()
+    : 0
+  if (doc.gemini_file_uri && expiresMs > now + 5 * 60 * 1000) {
+    return doc.gemini_file_uri
+  }
+  if (!process.env.GEMINI_API_KEY?.trim() || !doc.storage_path) {
+    return ''
+  }
+
+  const { data: blob, error } = await supabaseAdmin.storage
+    .from(FILE_BUCKET)
+    .download(doc.storage_path)
+  if (error || !blob) return ''
+
+  const tempFile = path.join(os.tmpdir(), `sk-reupload-${doc.id}-${Date.now()}`)
+  try {
+    const buffer = Buffer.from(await blob.arrayBuffer())
+    await fs.writeFile(tempFile, buffer)
+    const uploaded = await uploadToGemini(tempFile, doc.mime_type, doc.file_name)
+    await supabaseAdmin
+      .from('documents')
+      .update({
+        gemini_file_uri: uploaded.fileUri,
+        gemini_expires_at: uploaded.expiresAt,
+      })
+      .eq('id', doc.id)
+    return uploaded.fileUri
+  } finally {
+    await fs.unlink(tempFile).catch(() => {})
+  }
+}
+
+function getFileExtension(fileName, mimeType) {
+  const ext = path.extname(fileName || '').toLowerCase()
+  if (ext && /^[.][a-z0-9]{1,8}$/.test(ext)) return ext
+  if (mimeType === 'application/pdf') return '.pdf'
+  if (mimeType === 'image/png') return '.png'
+  if (mimeType === 'image/webp') return '.webp'
+  return '.jpg'
+}
+
 app.get('/api/health', (_req, res) => {
   res.json({
     ok: true,
     hasGeminiKey: Boolean(process.env.GEMINI_API_KEY?.trim()),
     hasGroqKey: Boolean(process.env.GROQ_API_KEY?.trim()),
+    hasDatabase: isDatabaseEnabled,
   })
 })
 
@@ -88,48 +206,111 @@ app.post('/api/upload', upload.single('file'), async (req, res) => {
     }
 
     const isPdf = req.file.mimetype === 'application/pdf'
-    const textPromise = isPdf
-      ? extractPdfText(tempPath).catch(() => '')
-      : Promise.resolve('')
+    let profile = null
+    let limits = null
 
-    let fileUri = ''
-    let mimeType = req.file.mimetype
+    if (isDatabaseEnabled) {
+      if (req.user) {
+        profile = await getOrCreateProfile(req.user)
+        limits = getLimits(profile.plan)
+      } else {
+        limits = PLAN_LIMITS.guest
+      }
 
-    if (process.env.GEMINI_API_KEY?.trim()) {
-      try {
-        const ai = getAiClient()
-        const uploaded = await ai.files.upload({
-          file: tempPath,
-          config: {
-            mimeType: req.file.mimetype,
-            displayName: req.file.originalname,
-          },
+      if (req.file.size > limits.maxFileBytes) {
+        return res.status(400).json({
+          error: `File is too large. Your plan allows up to ${formatBytes(limits.maxFileBytes)} per file.`,
         })
+      }
 
-        let fileInfo = uploaded
-        let attempts = 0
-        while (fileInfo.state === 'PROCESSING' && attempts < 60) {
-          await new Promise((r) => setTimeout(r, 300))
-          fileInfo = await ai.files.get({ name: fileInfo.name })
-          attempts += 1
+      if (req.user) {
+        const usage = await getUsageSummary(req.user.id, profile.plan)
+        if (usage.documentCount >= limits.maxDocuments) {
+          return res.status(400).json({
+            error: `You reached the limit of ${limits.maxDocuments} saved PDFs. Delete an older PDF in Profile → My PDFs to upload a new one.`,
+          })
         }
-
-        if (fileInfo.state !== 'FAILED') {
-          fileUri = fileInfo.uri
-          mimeType = fileInfo.mimeType || req.file.mimetype
-        }
-      } catch (geminiErr) {
-        if (!isPdf || !process.env.GROQ_API_KEY?.trim()) {
-          throw geminiErr
+        if (usage.storageUsed + req.file.size > limits.maxStorageBytes) {
+          return res.status(400).json({
+            error: `Not enough storage left (${formatBytes(usage.storageUsed)} of ${formatBytes(limits.maxStorageBytes)} used). Delete an older PDF to free space.`,
+          })
         }
       }
+    } else if (req.file.size > LEGACY_MAX_FILE_BYTES) {
+      return res.status(400).json({
+        error: `File is too large. Maximum size is ${formatBytes(LEGACY_MAX_FILE_BYTES)}.`,
+      })
     }
 
-    const extractedText = await textPromise
+    const pdfInfoPromise = isPdf
+      ? extractPdfInfo(tempPath).catch(() => ({
+          text: '',
+          pageCount: 0,
+          pageList: [],
+        }))
+      : Promise.resolve({ text: '', pageCount: 1, pageList: [] })
+
+    const pdfInfo = await pdfInfoPromise
+    if (isDatabaseEnabled && isPdf && limits && pdfInfo.pageCount > limits.maxPages) {
+      return res.status(400).json({
+        error: `This PDF has ${pdfInfo.pageCount} pages, which exceeds your limit of ${limits.maxPages} pages.`,
+      })
+    }
+
+    const extractedText = pdfInfo.text
+    const shouldPersist = Boolean(isDatabaseEnabled && req.user && profile)
+    const documentId = shouldPersist ? crypto.randomUUID() : null
+    const ext = getFileExtension(req.file.originalname, req.file.mimetype)
+    const storagePath = shouldPersist ? `${req.user.id}/${documentId}${ext}` : ''
+
+    // Run Gemini upload, overview generation, and Supabase Storage upload in parallel
+    const geminiPromise = process.env.GEMINI_API_KEY?.trim()
+      ? uploadToGemini(
+          tempPath,
+          req.file.mimetype,
+          req.file.originalname,
+        ).catch((geminiErr) => {
+          if (!isPdf || !process.env.GROQ_API_KEY?.trim()) {
+            throw geminiErr
+          }
+          return null
+        })
+      : Promise.resolve(null)
+
+    const briefPromise = generateQuickOverview(
+      extractedText,
+      req.file.originalname,
+    )
+
+    const storagePromise = shouldPersist
+      ? fs.readFile(tempPath).then(async (fileBuffer) => {
+          const { error: storageError } = await supabaseAdmin.storage
+            .from(FILE_BUCKET)
+            .upload(storagePath, fileBuffer, {
+              contentType: req.file.mimetype,
+              upsert: false,
+            })
+          if (storageError) throw new Error(storageError.message)
+        })
+      : Promise.resolve()
+
+    const [geminiResult, brief] = await Promise.all([
+      geminiPromise,
+      briefPromise,
+      storagePromise,
+    ])
+
+    let fileUri = geminiResult?.fileUri || ''
+    const mimeType = geminiResult?.mimeType || req.file.mimetype
+    const geminiExpiresAt = geminiResult?.expiresAt || null
+
     if (!fileUri) {
       if (isPdf && extractedText && process.env.GROQ_API_KEY?.trim()) {
         fileUri = `local-pdf-${Date.now()}`
       } else {
+        if (shouldPersist) {
+          await supabaseAdmin.storage.from(FILE_BUCKET).remove([storagePath])
+        }
         throw new Error(
           'Could not upload file. Add GEMINI_API_KEY (or GROQ_API_KEY for text PDFs) in backend/.env.',
         )
@@ -140,18 +321,70 @@ app.post('/api/upload', upload.single('file'), async (req, res) => {
       cacheDocText(fileUri, extractedText)
     }
 
-    const brief = await generateQuickOverview(
-      extractedText,
-      req.file.originalname,
-    )
+    // Persist metadata & extracted pages for signed-in users
+    if (shouldPersist) {
+      const { error: docError } = await supabaseAdmin.from('documents').insert({
+        id: documentId,
+        user_id: req.user.id,
+        file_name: req.file.originalname,
+        storage_path: storagePath,
+        mime_type: mimeType,
+        size_bytes: req.file.size,
+        page_count: pdfInfo.pageCount || (isPdf ? 0 : 1),
+        overview: brief.overview,
+        suggested_questions: brief.suggestedQuestions,
+        gemini_file_uri: fileUri.startsWith('local-pdf-') ? null : fileUri,
+        gemini_expires_at: fileUri.startsWith('local-pdf-')
+          ? null
+          : geminiExpiresAt,
+      })
+
+      if (docError) {
+        await supabaseAdmin.storage.from(FILE_BUCKET).remove([storagePath])
+        throw new Error(docError.message)
+      }
+
+      if (pdfInfo.pageList.length > 0) {
+        const rows = pdfInfo.pageList.map((p) => ({
+          document_id: documentId,
+          page_number: p.pageNumber,
+          content: p.content,
+        }))
+        const inserts = []
+        for (let i = 0; i < rows.length; i += 50) {
+          inserts.push(
+            supabaseAdmin.from('document_pages').insert(rows.slice(i, i + 50)),
+          )
+        }
+        await Promise.all(inserts)
+        cacheDocText(`doc:${documentId}`, extractedText)
+      }
+
+      const usage = await getUsageSummary(req.user.id, profile.plan)
+
+      return res.json({
+        documentId,
+        fileUri,
+        mimeType,
+        fileName: req.file.originalname,
+        sizeBytes: req.file.size,
+        pageCount: pdfInfo.pageCount,
+        overview: brief.overview,
+        suggestedQuestions: brief.suggestedQuestions,
+        saved: true,
+        usage,
+      })
+    }
 
     return res.json({
       fileUri,
       mimeType,
       fileName: req.file.originalname,
       sizeBytes: req.file.size,
+      pageCount: pdfInfo.pageCount,
       overview: brief.overview,
       suggestedQuestions: brief.suggestedQuestions,
+      saved: false,
     })
   } catch (err) {
     return res.status(500).json({
@@ -205,7 +438,6 @@ async function generateWithRetry(ai, contents, config, maxAttempts = 2) {
       } catch (err) {
         lastError = err
         if (!isTransientError(err)) {
-          // Try next model on 404/unsupported; otherwise throw immediately
           const msg = err instanceof Error ? err.message : ''
           if (msg.includes('404') || msg.includes('NOT_FOUND')) {
             break
@@ -307,7 +539,6 @@ function selectRelevantPages(cachedDoc, question, maxChars = 11000) {
         if (page.lower.includes(kw)) score += 3
       }
     } else {
-      // Sample evenly across the document for summaries/key points
       score += idx % Math.max(1, Math.floor(pages.length / 5)) === 0 ? 2 : 0
     }
     return { idx, text: page.text, score }
@@ -473,21 +704,93 @@ async function askWithGroq({
 }
 
 app.post('/api/ask', async (req, res) => {
+  let reservedKind = null
+  let reservedUserId = null
+
   try {
     const {
-      fileUri,
-      mimeType,
+      documentId,
+      chatId: incomingChatId,
+      fileUri: incomingFileUri,
+      mimeType: incomingMimeType,
       question,
       history = [],
-      language = 'Taglish',
-      length = 'Short',
+      language: requestedLanguage,
+      length: requestedLength,
     } = req.body || {}
 
-    if (!fileUri || !mimeType || !question?.trim()) {
+    if (!question?.trim()) {
+      return res.status(400).json({ error: 'Question is required.' })
+    }
+
+    let profile = null
+    let savedDoc = null
+    let fileUri = incomingFileUri || ''
+    let mimeType = incomingMimeType || ''
+    let cachedDoc = fileUri ? docTextCache.get(fileUri) : null
+
+    // Enforce quotas & load saved document when Supabase is active
+    if (isDatabaseEnabled) {
+      if (req.user) {
+        profile = await getOrCreateProfile(req.user)
+        const limits = getLimits(profile.plan)
+
+        const { data: reservedCount, error: reserveErr } =
+          await supabaseAdmin.rpc('reserve_question', {
+            p_user_id: req.user.id,
+            p_limit: limits.questionsPerDay,
+          })
+        if (reserveErr) throw new Error(reserveErr.message)
+        if (reservedCount === null) {
+          return res.status(429).json({
+            error: `You reached your daily limit of ${limits.questionsPerDay} questions. It resets at midnight.`,
+          })
+        }
+        reservedKind = 'user'
+        reservedUserId = req.user.id
+
+        if (documentId) {
+          const { data: doc, error: docErr } = await supabaseAdmin
+            .from('documents')
+            .select('*')
+            .eq('id', documentId)
+            .eq('user_id', req.user.id)
+            .maybeSingle()
+          if (docErr) throw new Error(docErr.message)
+          if (!doc) {
+            return res.status(404).json({ error: 'Document not found.' })
+          }
+          savedDoc = doc
+          mimeType = doc.mime_type
+          cachedDoc =
+            docTextCache.get(`doc:${doc.id}`) ||
+            (await loadDocumentPagesFromDb(doc.id))
+
+          try {
+            fileUri = await ensureFreshGeminiUri(doc)
+          } catch {
+            fileUri = doc.gemini_file_uri || ''
+          }
+        }
+      } else {
+        const guestCount = reserveGuestQuestion(req.ip)
+        if (guestCount === null) {
+          return res.status(429).json({
+            error: `Guest limit reached (${PLAN_LIMITS.guest.questionsPerDay} questions/day). Sign in for free to get ${PLAN_LIMITS.free.questionsPerDay} questions per day and saved PDFs.`,
+          })
+        }
+        reservedKind = 'guest'
+      }
+    }
+
+    if (!fileUri && !cachedDoc) {
       return res.status(400).json({
-        error: 'fileUri, mimeType, and question are required.',
+        error: 'fileUri or documentId is required.',
       })
     }
+
+    const language = requestedLanguage || profile?.language || 'Taglish'
+    const length = requestedLength || profile?.answer_length || 'Short'
 
     const systemInstruction = [
       'You are SagotKita, an accurate document Q&A assistant.',
@@ -500,10 +803,11 @@ app.post('/api/ask', async (req, res) => {
       'Include a short verbatim quote or key phrase from the file that supports your answer.',
     ].join(' ')
 
-    const cachedDoc = docTextCache.get(fileUri)
-    const isLocalOnly = fileUri.startsWith('local-pdf-')
+    const isLocalOnly = !fileUri || fileUri.startsWith('local-pdf-')
     const hasGroqFallback = Boolean(cachedDoc && process.env.GROQ_API_KEY?.trim())
     const geminiCoolingDown = hasGroqFallback && Date.now() < geminiCooldownUntil
+
+    let answerResult = null
 
     if (!isLocalOnly && !geminiCoolingDown && process.env.GEMINI_API_KEY?.trim()) {
       try {
@@ -572,7 +876,7 @@ app.post('/api/ask', async (req, res) => {
           parsed = { answer: rawText, page: '', quote: '' }
         }
 
-        return res.json({
+        answerResult = {
           answer: parsed.answer || 'No answer returned.',
           page: parsed.page || '',
           quote: parsed.quote || '',
@@ -580,7 +884,7 @@ app.post('/api/ask', async (req, res) => {
             ? parsed.followUps.slice(0, 3)
             : [],
           provider: 'gemini',
-        })
+        }
       } catch (geminiErr) {
         if (!hasGroqFallback) {
           throw geminiErr
@@ -591,7 +895,7 @@ app.post('/api/ask', async (req, res) => {
       }
     }
 
-    if (hasGroqFallback) {
+    if (!answerResult && hasGroqFallback) {
       const parsed = await askWithGroq({
         documentText: cachedDoc,
         question,
@@ -599,7 +903,7 @@ app.post('/api/ask', async (req, res) => {
         systemInstruction,
       })
 
-      return res.json({
+      answerResult = {
         answer: parsed.answer || 'No answer returned.',
         page: parsed.page || '',
         quote: parsed.quote || '',
@@ -607,18 +911,132 @@ app.post('/api/ask', async (req, res) => {
           ? parsed.followUps.slice(0, 3)
           : [],
         provider: 'groq',
-      })
+      }
     }
 
-    throw new Error(
-      'No available AI provider could answer right now. Please try again.',
-    )
+    if (!answerResult) {
+      throw new Error(
+        'No available AI provider could answer right now. Please try again.',
+      )
+    }
+
+    // Save chat messages if signed in and save_history is enabled
+    let chatId = incomingChatId || null
+    let usage = null
+
+    if (isDatabaseEnabled && req.user && profile) {
+      if (savedDoc && profile.save_history !== false) {
+        const nowIso = new Date().toISOString()
+        if (!chatId) {
+          const { data: createdChat } = await supabaseAdmin
+            .from('chats')
+            .insert({
+              document_id: savedDoc.id,
+              user_id: req.user.id,
+              title: question.trim().slice(0, 80),
+            })
+            .select('id')
+            .single()
+          chatId = createdChat?.id || null
+        } else {
+          await supabaseAdmin
+            .from('chats')
+            .update({ updated_at: nowIso })
+            .eq('id', chatId)
+            .eq('user_id', req.user.id)
+        }
+
+        if (chatId) {
+          const { error: msgInsertErr } = await supabaseAdmin
+            .from('messages')
+            .insert([
+              {
+                chat_id: chatId,
+                user_id: req.user.id,
+                role: 'user',
+                content: question.trim(),
+                page: null,
+                quote: null,
+                follow_ups: [],
+                provider: null,
+              },
+              {
+                chat_id: chatId,
+                user_id: req.user.id,
+                role: 'assistant',
+                content: answerResult.answer,
+                page: answerResult.page || null,
+                quote: answerResult.quote || null,
+                follow_ups: answerResult.followUps || [],
+                provider: answerResult.provider || null,
+              },
+            ])
+          if (msgInsertErr) {
+            console.error('Failed to save chat messages:', msgInsertErr.message)
+          }
+        }
+
+        await supabaseAdmin
+          .from('documents')
+          .update({ last_opened_at: nowIso })
+          .eq('id', savedDoc.id)
+      }
+
+      usage = await getUsageSummary(req.user.id, profile.plan)
+    }
+
+    return res.json({
+      ...answerResult,
+      chatId,
+      usage,
+    })
   } catch (err) {
+    if (reservedKind === 'user' && reservedUserId && isDatabaseEnabled) {
+      await supabaseAdmin
+        .rpc('refund_question', { p_user_id: reservedUserId })
+        .catch(() => {})
+    } else if (reservedKind === 'guest') {
+      refundGuestQuestion(req.ip)
+    }
+
     return res.status(503).json({
       error: formatFriendlyError(err),
     })
   }
 })
+
+// Clean up saved PDFs not opened for AUTO_DELETE_DAYS
+async function cleanupInactiveDocuments() {
+  if (!isDatabaseEnabled || AUTO_DELETE_DAYS <= 0) return
+  try {
+    const cutoff = new Date(
+      Date.now() - AUTO_DELETE_DAYS * 24 * 60 * 60 * 1000,
+    ).toISOString()
+    const { data: expired } = await supabaseAdmin
+      .from('documents')
+      .select('id, storage_path')
+      .lt('last_opened_at', cutoff)
+      .limit(100)
+
+    if (!expired?.length) return
+    const paths = expired.map((d) => d.storage_path).filter(Boolean)
+    if (paths.length) {
+      await supabaseAdmin.storage.from(FILE_BUCKET).remove(paths)
+    }
+    await supabaseAdmin
+      .from('documents')
+      .delete()
+      .in(
+        'id',
+        expired.map((d) => d.id),
+      )
+  } catch {
+    // Silent background cleanup
+  }
+}
+
+app.use('/api', libraryRouter)
+app.use('/api', accountRouter)
 
 app.use((err, _req, res, _next) => {
   res.status(400).json({
@@ -628,4 +1046,8 @@ app.use((err, _req, res, _next) => {
 
 app.listen(port, () => {
   console.log(`SagotKita backend listening on http://localhost:${port}`)
+  if (isDatabaseEnabled) {
+    cleanupInactiveDocuments()
+    setInterval(cleanupInactiveDocuments, 12 * 60 * 60 * 1000)
+  }
 })

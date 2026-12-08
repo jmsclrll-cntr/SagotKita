@@ -5,11 +5,12 @@
   "type": "module",
   "main": "server.js",
   "scripts": {
-    "dev": "node --watch server.js",
+    "dev": "node --watch-path=server.js --watch-path=lib --watch-path=middleware --watch-path=routes server.js",
     "start": "node server.js"
   },
   "dependencies": {
     "@google/genai": "^1.0.0",
+    "@supabase/supabase-js": "^2.120.0",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",

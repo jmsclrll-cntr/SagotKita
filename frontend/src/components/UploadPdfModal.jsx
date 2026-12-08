@@ -150,7 +150,7 @@ export default function UploadPdfModal({
 
         {/* Footer note */}
         <p className="m-0 mt-5 text-[13px] text-[#5C5A52]">
-          PDF only, up to [SIZE LIMIT].{' '}
+          PDF or image, up to 10 MB.{' '}
           {user ? (
             <>Signed in as {user.email}.</>
           ) : (

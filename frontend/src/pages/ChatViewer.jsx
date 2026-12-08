@@ -3,6 +3,7 @@ import AvatarIcon from '../components/AvatarIcon.jsx'
 import BrandLogo from '../components/BrandLogo.jsx'
 import PdfHighlightViewer from '../components/PdfHighlightViewer.jsx'
 import { askDocument } from '../lib/api.js'
+import { isSupabaseConfigured } from '../lib/supabase.js'
 
 function parsePageNumber(pageStr) {
   const match = String(pageStr || '').match(/\d+/)
@@ -18,12 +19,20 @@ const QUICK_PROMPTS = [
 export default function ChatViewer({
   activeDoc,
   user,
+  usage,
+  onUsageChange,
   onNavigate,
   onUploadAnother,
 }) {
-  const [viewMode, setViewMode] = useState('ready')
+  const initialMessages = Array.isArray(activeDoc?.initialMessages)
+    ? activeDoc.initialMessages
+    : []
+  const [viewMode, setViewMode] = useState(
+    initialMessages.length > 0 ? 'split' : 'ready',
+  )
+  const [chatId, setChatId] = useState(activeDoc?.chatId || null)
   const [question, setQuestion] = useState('')
-  const [messages, setMessages] = useState([])
+  const [messages, setMessages] = useState(initialMessages)
   const [isAsking, setIsAsking] = useState(false)
   const [askError, setAskError] = useState('')
   const [highlightState, setHighlightState] = useState({
@@ -45,7 +54,8 @@ export default function ChatViewer({
 
   const handleAsk = async (promptText) => {
     const trimmed = (promptText ?? question).trim()
-    if (!trimmed || !activeDoc?.fileUri || isAsking) return
+    if (!trimmed || (!activeDoc?.fileUri && !activeDoc?.documentId) || isAsking)
+      return
 
     setViewMode('split')
     setQuestion('')
@@ -58,11 +68,18 @@ export default function ChatViewer({
 
     try {
       const result = await askDocument({
-        fileUri: activeDoc.fileUri,
+        documentId: activeDoc.documentId || undefined,
+        chatId: chatId || undefined,
+        fileUri: activeDoc.fileUri || undefined,
         mimeType: activeDoc.mimeType,
         question: trimmed,
         history: messages.map((m) => ({ role: m.role, text: m.text })),
+        language: user?.language,
+        length: user?.answerLength,
       })
+
+      if (result.chatId) setChatId(result.chatId)
+      if (result.usage) onUsageChange?.(result.usage)
 
       setMessages((prev) => [
         ...prev,
@@ -137,7 +154,11 @@ export default function ChatViewer({
 
         <div className="flex items-center gap-3">
           <span className="text-xs text-[#57544a] hidden sm:inline">
-            Stateless test mode
+            {usage
+              ? `${Math.max(0, usage.questionsLimit - usage.questionsToday)} questions left today`
+              : isSupabaseConfigured
+                ? 'Guest mode · Sign in to save'
+                : 'Stateless test mode'}
           </span>
           <button
             type="button"
@@ -145,8 +166,8 @@ export default function ChatViewer({
             aria-label="Account"
             className="w-9 h-9 rounded-full border border-[#1B1B18] bg-[#FFE08A] flex items-center justify-center cursor-pointer overflow-hidden"
           >
-            {user?.avatar ? (
-              <AvatarIcon avatarId={user.avatar} size={28} />
+            {typeof user?.avatar === 'number' ? (
+              <AvatarIcon avatarId={user.avatar} className="h-full w-full" />
             ) : (
               <span className="text-xs font-bold text-[#1B1B18]">
                 {(user?.name?.[0] || 'C').toUpperCase()}
@@ -222,7 +243,11 @@ export default function ChatViewer({
                 </div>
                 <div>
                   <span className="inline-block px-3 py-1 rounded-full bg-[#1B1B18] text-white text-[11px] font-semibold">
-                    {isPdf ? 'PDF Ready' : 'Image Ready'}
+                    {isPdf && activeDoc.pageCount > 0
+                      ? `${activeDoc.pageCount} ${activeDoc.pageCount === 1 ? 'page' : 'pages'}`
+                      : isPdf
+                        ? 'PDF Ready'
+                        : 'Image Ready'}
                   </span>
                 </div>
               </div>

@@ -40,8 +40,8 @@ export default function Navbar({ onNavigate, user }) {
 
         <nav className="flex items-center gap-[28px] text-[15px] font-semibold">
           <a
-            href="/#home"
-            onClick={(e) => handleRouteClick(e, '/#home')}
+            href="/"
+            onClick={(e) => handleRouteClick(e, '/')}
             className="inline-flex min-h-[44px] items-center text-[#1B1B18] no-underline transition-colors hover:text-[#1F5C4A]"
           >
             Home
